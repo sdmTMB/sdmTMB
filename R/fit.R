@@ -174,7 +174,11 @@
 #' @param do_fit Fit the model (`TRUE`) or return the processed data without
 #'   fitting (`FALSE`)?
 #' @param experimental A named list for esoteric or in-development options. Here
-#'   be dragons.
+#'   be dragons. `groups`: the name of a factor column in `data`; each level
+#'   gets its own random walk spatiotemporal field (sharing the range and
+#'   `sigma_E`) in place of the single spatiotemporal field. Requires
+#'   `spatiotemporal = "rw"`; not yet available for delta or multi-family
+#'   models.
 #' @param do_index,predict_args,index_args `r lifecycle::badge("defunct")`
 #'   Index calculations while fitting are no longer supported. Instead, fit the
 #'   model and then pass it with `newdata` directly to [get_index()],
@@ -821,6 +825,10 @@ sdmTMB <- function(
   if (any(c("epsilon_model", "epsilon_predictor") %in% names(experimental))) {
     cli_abort("`experimental$epsilon_model` and `experimental$epsilon_predictor` have been removed.")
   }
+  groups <- experimental$groups
+  group_levels <- check_experimental_groups(groups, data, has_two_components,
+    is_multi_family, spatiotemporal)
+  n_groups <- length(group_levels)
 
   if (isTRUE(control$profile)) {
     control$profile <- if (has_two_components) c("b_j", "b_j2") else "b_j"
@@ -1213,6 +1221,9 @@ sdmTMB <- function(
     sim_obs = 1L,
     A_spatial_index = A_spatial_index,
     year_i = year_i_data,
+    n_groups = n_groups,
+    group_i = if (n_groups > 0L) make_groups(data[[groups]]) else 0L,
+    proj_group_i = 0L, # dummy
     covariate_diffusion = nonlocal_tmb,
     ar1_fields = spatiotemporal == "ar1",
     simulate_t = rep(1L, n_t),
@@ -1322,6 +1333,7 @@ sdmTMB <- function(
     omega_s = matrix(0, if (!omit_spatial_intercept) n_s else 0L, n_m),
     zeta_s = array(0, dim = c(n_s, n_z, n_m)),
     epsilon_st = array(0, dim = c(n_s, tmb_data$n_t, n_m)),
+    upsilon_stg = array(0, dim = c(if (n_groups > 0L) n_s else 0L, tmb_data$n_t, n_groups, n_m)),
     b_threshold = if (thresh$threshold_func == 2L) matrix(0, 3L, n_m) else matrix(0, 2L, n_m),
     b_smooth = if (sm$has_smooths) matrix(0, sum(sm$sm_dims), n_m) else array(0),
     ln_smooth_sigma = if (sm$has_smooths) matrix(0, length(sm$sm_dims), n_m) else array(0)
@@ -1355,7 +1367,10 @@ sdmTMB <- function(
     tmb_random <- c(tmb_random, "omega_s")
     tmb_map <- unmap(tmb_map, c("omega_s", "ln_tau_O"))
   }
-  if (!all(spatiotemporal == "off")) {
+  if (n_groups > 0L) { # grouped fields replace epsilon_st
+    tmb_random <- c(tmb_random, "upsilon_stg")
+    tmb_map <- unmap(tmb_map, c("ln_tau_E", "upsilon_stg"))
+  } else if (!all(spatiotemporal == "off")) {
     tmb_random <- c(tmb_random, "epsilon_st")
     tmb_map <- unmap(tmb_map, c("ln_tau_E", "epsilon_st"))
   }
@@ -1499,6 +1514,8 @@ sdmTMB <- function(
       threshold_function = thresh$threshold_func,
       time = time,
       time_lu = time_df,
+      groups = groups,
+      group_levels = group_levels,
       # Keep the public field faithful to the user's input. Internal code uses
       # `family_spec`, so a multi-family fit must not expose only family one.
       family = family_spec$family_input,

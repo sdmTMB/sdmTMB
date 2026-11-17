@@ -61,7 +61,15 @@ rtmb_linear_predictor <- function(par, theta, effects, prepared, rows, m,
       rows$station_index]
   }
   epsilon <- zero
-  if (prepared$temporal[[m]]) {
+  if (prepared$temporal[[m]] && prepared$grouped) {
+    # Slices ordered by time within group; each row's group field.
+    n_t <- prepared$n_t
+    slices <- unlist(lapply(seq_len(prepared$n_groups), function(g) {
+      lapply(seq_len(n_t), function(t) effects$upsilon_stg[, t, g, m])
+    }), recursive = FALSE)
+    epsilon <- rtmb_station_values(rows, slices,
+      rows$time + n_t * (rows$group - 1L))
+  } else if (prepared$temporal[[m]]) {
     epsilon <- rtmb_station_values(rows,
       lapply(seq_len(prepared$n_t), function(t) effects$epsilon_st[, t, m]))
   }
@@ -91,11 +99,12 @@ rtmb_as_vector <- function(out) {
 rtmb_product <- function(A, x) rtmb_as_vector(A %*% x)
 
 # Project per-time vertex values to stations, then index by station and time.
-# `values` is a list of one vector per time step, projected in one product.
-rtmb_station_values <- function(rows, values) {
+# `values` is a list of one vector per time step (or per `slice`), projected
+# in one product.
+rtmb_station_values <- function(rows, values, slice = rows$time) {
   at_station <- rows$A_station %*% do.call(cbind, values)
   if (methods::is(at_station, "Matrix")) at_station <- as.matrix(at_station)
-  at_station[rows$station_index + nrow(at_station) * (rows$time - 1L)]
+  at_station[rows$station_index + nrow(at_station) * (slice - 1L)]
 }
 
 # Threshold covariate effect for component `m`, as in the C++

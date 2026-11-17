@@ -66,6 +66,7 @@ predict_prepare <- function(object, req, tmb_data, nonlocal_newdata) {
   time_lu <- object$time_lu
   tmb_data$proj_year <- time_index(time_lu, newdata[[object$time]])
   tmb_data$proj_time_include <- as.integer(time_lu$time_from_data %in% newdata[[object$time]])
+  if (!is.null(object$groups)) tmb_data$proj_group_i <- predict_groups(object, newdata)
   tmb_data$proj_family_id <- .family_spec_row_family_id(req$family_spec, newdata) - 1L
   tmb_data$calc_se <- as.integer(req$se_fit)
   tmb_data$pop_pred <- as.integer(req$pop_pred)

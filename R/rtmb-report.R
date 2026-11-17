@@ -54,7 +54,8 @@ rtmb_report <- function(par, theta, prepared, effects, fitted, obs,
     if (report_y) list(y_i = y_i),
     # Like the C++ SIMULATE block, report latent fields in every simulation.
     if (in_simulation) {
-      effects[c("omega_s", "epsilon_st", "zeta_s")]
+      effects[c("omega_s", "epsilon_st", "zeta_s",
+        if (prepared$grouped) "upsilon_stg")]
     },
     if (prepared$rsr) {
       list(b_j_prime = rtmb_rsr_coefficients(par$b_j, fitted, prepared, 1L))

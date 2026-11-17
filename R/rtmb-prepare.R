@@ -33,6 +33,9 @@ rtmb_prepare <- function(data) {
     epsilon_ar1 = data$ar1_fields[components] == 1L,
     epsilon_rw = data$rw_fields[components] == 1L,
     share_range = data$share_range[components] == 1L,
+    # Grouped random walk fields `upsilon_stg` replace `epsilon_st` (see
+    # R/grouped-fields.R).
+    n_groups = if (is.null(data$n_groups)) 0L else data$n_groups,
     # SVC fields enter every component's predictor, so each component has an
     # SVC density whether or not it has a spatial intercept field. (The first
     # fitting phase turns fields off with `no_spatial`.)
@@ -78,6 +81,8 @@ rtmb_prepare <- function(data) {
     index = list(link = rtmb_code_name(data$link_pred, .valid_link),
       time_include = data$proj_time_include == 1L)
   )
+  prepared$grouped <- prepared$n_groups > 0L
+  prepared$simulate_re[["upsilon_stg"]] <- prepared$simulate_re[["epsilon_st"]]
   prepared$fit <- rtmb_row_inputs(data, prepared$families, projection = FALSE)
   prepared$obs_groups <- rtmb_obs_groups(data, prepared$families,
     prepared$fit$family_id)
@@ -141,6 +146,7 @@ rtmb_row_inputs <- function(data, families, projection) {
       Zt = data$Zt_list_proj, include_iid = data$exclude_RE == 0L,
       A_station = data$proj_mesh, station_index = station_index,
       time = data$proj_year + 1L,
+      group = data$proj_group_i + 1L,
       family_id = rep_len(data$proj_family_id + 1L, nrow(data$proj_X_ij[[1L]])),
       area = data$area_i, weight = data$proj_vector
     )
@@ -157,6 +163,7 @@ rtmb_row_inputs <- function(data, families, projection) {
       # only one entry per row
       station_index = data$A_spatial_index[seq_len(nrow(data$y_i))] + 1L,
       time = data$year_i + 1L,
+      group = data$group_i + 1L,
       family_id = data$obs_family_id + 1L,
       y = data$y_i, size = data$size, weights = data$weights_i,
       upr = rep_len(data$upr, nrow(data$y_i)), Xdisp = data$Xdisp_ij,
@@ -234,7 +241,7 @@ rtmb_validate <- function(data, prepared, parameters, random, ...) {
   # integrates none of them.
   expected_random <- c(
     if (any(prepared$spatial)) "omega_s",
-    if (any(prepared$temporal)) "epsilon_st",
+    if (any(prepared$temporal)) if (prepared$grouped) "upsilon_stg" else "epsilon_st",
     if (prepared$svc) "zeta_s",
     if (prepared$time_varying) "b_rw_t",
     if (any(prepared$iid_re)) "re_b_pars",

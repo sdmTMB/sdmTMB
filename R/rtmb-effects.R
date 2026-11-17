@@ -167,8 +167,8 @@ rtmb_latent_effects <- function(par, theta, prepared, simulating) {
   simulate <- function(name) {
     name %in% simulating && prepared$simulate_re[[name]]
   }
-  effects <- c(list(nll = 0), par[c("omega_s", "epsilon_st", "zeta_s",
-    "b_rw_t", "re_b_pars", "b_smooth")],
+  effects <- c(list(nll = 0), par[c("omega_s", "epsilon_st", "upsilon_stg",
+    "zeta_s", "b_rw_t", "re_b_pars", "b_smooth")],
     list(log_sigma_E = matrix(0, prepared$n_t, n_m)))
   add <- function(result, name) {
     effects$nll <<- effects$nll + result$nll
@@ -206,8 +206,21 @@ rtmb_latent_effects <- function(par, theta, prepared, simulating) {
     if (prepared$temporal[[m]]) {
       shared <- prepared$share_range[[m]] || rtmb_areal(inputs)
       Q_st <- if (shared) Q else rtmb_precision(inputs, theta, 2L, m)
-      add(rtmb_spatiotemporal_field(effects$epsilon_st, par, theta, prepared,
-        Q_st, log_sigma_E, simulate("epsilon_st"), m), "epsilon_st")
+      if (prepared$grouped) {
+        # One independent random walk field per group, each an `epsilon_st`
+        # with the same precision and scale.
+        for (g in seq_len(prepared$n_groups)) {
+          field <- effects$upsilon_stg[, , g, , drop = FALSE]
+          dim(field) <- dim(field)[-3L]
+          result <- rtmb_spatiotemporal_field(field, par, theta, prepared,
+            Q_st, log_sigma_E, simulate("upsilon_stg"), m)
+          effects$nll <- effects$nll + result$nll
+          effects$upsilon_stg[, , g, ] <- result$value
+        }
+      } else {
+        add(rtmb_spatiotemporal_field(effects$epsilon_st, par, theta, prepared,
+          Q_st, log_sigma_E, simulate("epsilon_st"), m), "epsilon_st")
+      }
     }
     if (prepared$iid_re[[m]]) {
       add(rtmb_iid_effects(effects$re_b_pars, par, prepared$re_groups[[m]],

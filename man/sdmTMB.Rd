@@ -229,7 +229,11 @@ can change, which can be useful for cross-validation.}
 fitting (\code{FALSE})?}
 
 \item{experimental}{A named list for esoteric or in-development options. Here
-be dragons.}
+be dragons. \code{groups}: the name of a factor column in \code{data}; each level
+gets its own random walk spatiotemporal field (sharing the range and
+\code{sigma_E}) in place of the single spatiotemporal field. Requires
+\code{spatiotemporal = "rw"}; not yet available for delta or multi-family
+models.}
 
 \item{do_index, predict_args, index_args}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#defunct}{\figure{lifecycle-defunct.svg}{options: alt='[Defunct]'}}}{\strong{[Defunct]}}
 Index calculations while fitting are no longer supported. Instead, fit the

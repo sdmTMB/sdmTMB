@@ -1,5 +1,13 @@
 # sdmTMB (development version)
 
+* Add experimental grouped spatiotemporal random walk fields with
+  `experimental = list(groups = "column")`. Each level of a factor column
+  gets its own random walk spatiotemporal field with a shared range and
+  marginal SD (`sigma_E`). Requires `spatiotemporal = "rw"`, and isn't yet
+  supported in delta or multi-family models or `project()`. Prediction
+  `newdata` must include the group column, which can use any subset of the
+  fitted levels.
+
 * Fix `predict()` erroring with data-dependent terms such as `poly()` or
   `scale()` when `newdata` had too few distinct values (e.g., one row). The
   missing-covariate check re-evaluated these terms on `newdata`; it now
