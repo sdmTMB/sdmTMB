@@ -1,5 +1,12 @@
 # sdmTMB (development version)
 
+* Add the `stdcurve()` family for environmental DNA (eDNA) qPCR data. The
+  model jointly estimates PCR plate standard curves (hierarchical across
+  plates) from a laboratory data set of standards, passed with
+  `stdcurve(standards = )`, and the spatial model of log DNA concentration
+  from the field samples. Plate estimates are available with
+  `get_stdcurve()`. See the new eDNA article.
+
 * Fix `predict()` erroring with data-dependent terms such as `poly()` or
   `scale()` when `newdata` had too few distinct values (e.g., one row). The
   missing-covariate check re-evaluated these terms on `newdata`; it now

@@ -66,6 +66,10 @@ rtmb_obs_state <- function(i, m, family, eta, par, theta, prepared, ln_phi_i) {
     state$Q <- par$gengamma_Q[[family$gengamma_Q]]
   }
   if (name == "ordbeta") state$psi <- theta$psi
+  if (name == "stdcurve") {
+    state$xi <- rtmb_stdcurve_row_xi(par, prepared, i)
+    state$detection_log <- prepared$stdcurve$detection_log
+  }
   if (.family_has(name, "censored")) {
     state$upr <- fit$upr[i]
   }

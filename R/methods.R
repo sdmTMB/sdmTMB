@@ -26,6 +26,12 @@ nobs.sdmTMB <- function(object, ...) {
 #' @noRd
 fitted.sdmTMB <- function(object, ...) {
 
+  if (!is.null(object$tmb_data$stdcurve)) {
+    # eDNA: the expected Ct, not the DNA concentration
+    eta <- predict(object, newdata = object$data, type = "link",
+      offset = object$offset)$est
+    return(.stdcurve_expected_ct(object, eta))
+  }
   predict(object, newdata = object$data, type = "response", offset = object$offset)$est
 }
 
@@ -538,8 +544,8 @@ sigma.sdmTMB <- function(object, ...) {
   family_name <- fam$family
 
   # Gaussian/lognormal have dispersion/scale parameter
-  if (family_name %in% c("gaussian", "lognormal")) {
-    # phi = dispersion parameter from TMB report
+  if (family_name %in% c("gaussian", "lognormal", "stdcurve")) {
+    # phi = dispersion parameter from TMB report (Ct SD for stdcurve)
     tmb_obj <- object$tmb_obj
     sdr <- object$sd_report
 

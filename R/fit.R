@@ -761,6 +761,12 @@ sdmTMB <- function(
       cli_abort("`dispformula` is not supported for truncated negative-binomial families yet.")
     }
   }
+  # eDNA standard curves: lab standards and plate indices (rtmb-stdcurve.R)
+  stdcurve_data <- NULL
+  if ("stdcurve" %in% family_spec$components$family_name) {
+    stdcurve_data <- .stdcurve_tmb_data(family, data, is_multi_family,
+      has_dispformula)
+  }
 
   # one formula per component from here on
   formula <- lapply(.formula_list(formula), normalize_bar_only_formula)
@@ -1285,6 +1291,7 @@ sdmTMB <- function(
   # R functions, so RTMB only; kept in the data list so every rebuilt
   # objective (prediction, index, simulation, saved fits) includes them
   tmb_data$priors_custom <- priors_custom
+  tmb_data$stdcurve <- stdcurve_data
   tmb_data <- c(tmb_data, family_tmb)
   tmb_data$poisson_link_delta <- as.integer(fit_poisson_link_delta)
   family_params <- .family_parameter_values(
@@ -1335,9 +1342,15 @@ sdmTMB <- function(
       weights = c(tmb_data$weights_i), offset = c(tmb_data$offset_i), family = fam)$coefficients)
     tmb_params$b_j <- ifelse(is.na(cf), 0, unname(cf))
   }
+  if (!is.null(stdcurve_data)) {
+    tmb_params <- .stdcurve_start(tmb_params, stdcurve_data, y_i, X_ij[[1]])
+  }
 
   # Map off parameters not needed
   tmb_map <- map_all_params(tmb_params)
+  if (!is.null(stdcurve_data)) {
+    tmb_map <- unmap(tmb_map, c("std_xi", "std_mu", "ln_std_sigma"))
+  }
   tmb_map$b_j <- NULL
   if (!is_multi_family && has_dispformula) tmb_map <- unmap(tmb_map, "b_disp_k")
   if (has_two_components) tmb_map$b_j2 <- NULL
@@ -1406,6 +1419,7 @@ sdmTMB <- function(
       tmb_map$bs <- map_active(sm$col_active)
     }
   }
+  if (!is.null(stdcurve_data)) tmb_random <- c(tmb_random, "std_xi")
 
   # SVC fields use the spatial range of every component:
   kappa_spatial <- if (has_svc) rep("on", n_m) else spatial
