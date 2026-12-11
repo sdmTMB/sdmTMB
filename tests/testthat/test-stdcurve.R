@@ -64,7 +64,6 @@ test_that("stdcurve() validates the standards", {
 
 test_that("stdcurve models recover simulated standard curves", {
   skip_on_cran()
-  local_rtmb_backend()
   s <- sim_stdcurve()
   fit <- sdmTMB(ct ~ 1, data = s$data, mesh = s$mesh,
     family = stdcurve(standards = s$standards))
@@ -170,7 +169,6 @@ test_that("stdcurve models recover simulated standard curves", {
 
 test_that("stdcurve detection on the log scale works", {
   skip_on_cran()
-  local_rtmb_backend()
   s <- sim_stdcurve(seed = 2, detection = "log_concentration")
   fit <- sdmTMB(ct ~ 1, data = s$data, mesh = s$mesh,
     family = stdcurve(standards = s$standards, detection = "log_concentration"))
@@ -183,7 +181,6 @@ test_that("stdcurve detection on the log scale works", {
 
 test_that("stdcurve cross-validation predicts Ct", {
   skip_on_cran()
-  local_rtmb_backend()
   s <- sim_stdcurve(n_plates = 6, n_obs = 200)
   mesh <- make_mesh(s$data, c("X", "Y"), cutoff = 0.15)
   set.seed(1)
@@ -205,10 +202,9 @@ test_that("stdcurve cross-validation predicts Ct", {
 
 test_that("stdcurve models check their inputs", {
   skip_on_cran()
-  local_rtmb_backend()
   s <- sim_stdcurve(n_plates = 4, n_obs = 100)
   fam <- stdcurve(standards = s$standards)
-  mesh <- make_mesh(s$data, c("X", "Y"), cutoff = 0.2)
+  mesh <- make_mesh(s$data, c("X", "Y"), cutoff = 0.1)
   expect_error(sdmTMB(ct ~ 1, data = s$data[, names(s$data) != "plate"],
     mesh = mesh, family = fam), "plate")
   d <- s$data
@@ -218,8 +214,6 @@ test_that("stdcurve models check their inputs", {
   d <- s$data
   d$ct[1] <- -1
   expect_error(sdmTMB(ct ~ 1, data = d, mesh = mesh, family = fam), "< 0")
-  expect_error(sdmTMB(ct ~ 1, data = s$data, mesh = mesh, family = fam,
-    control = sdmTMBcontrol(backend = "tmb")), "rtmb")
   one <- stdcurve(standards = s$standards[s$standards$plate == "p1", ])
   d <- s$data[s$data$plate == "p1", ]
   expect_error(sdmTMB(ct ~ 1, data = d, spatial = "off", family = one),

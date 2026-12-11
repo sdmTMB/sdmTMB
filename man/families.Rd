@@ -200,8 +200,7 @@ no upper limit on the count; use an offset of log hooks for effort.
 trials (e.g., hooks) via \code{weights}, which caps the count.
 }
 
-All but \code{censored_poisson()} need the RTMB backend (the default). See
-\code{censored_method} in \code{\link[=sdmTMBcontrol]{sdmTMBcontrol()}} for how \code{censored_betabinomial()}
+See \code{censored_method} in \code{\link[=sdmTMBcontrol]{sdmTMBcontrol()}} for how \code{censored_betabinomial()}
 computes its likelihood, and the
 \href{https://sdmTMB.github.io/sdmTMB/articles/hook-competition.html}{hook competition article}.
 
@@ -221,8 +220,7 @@ default \code{link1} is \code{"log"}.
 The \code{compois} family is the Conway-Maxwell-Poisson distribution
 parameterized by its mean (Huang 2017), as in \pkg{glmmTMB}. It can model
 underdispersed (\code{phi < 1}) as well as overdispersed (\code{phi > 1}) counts, where
-\code{phi} = \code{1/nu} and the variance is approximately \code{mu * phi}. It needs the
-RTMB backend (the default).
+\code{phi} = \code{1/nu} and the variance is approximately \code{mu * phi}.
 
 The \code{stdcurve} family is for environmental DNA (eDNA) qPCR data, which come
 with a second, laboratory data set of standards. The response is the qPCR
@@ -252,8 +250,7 @@ Predictions with \code{\link[=predict.sdmTMB]{predict.sdmTMB()}} are of log conc
 on plates; derived quantities such as \code{\link[=get_index]{get_index()}} are of concentration.
 \code{fitted()} and response residuals are expected Ct values (detection
 probability times the mean positive Ct) on each sample's plate. Deviance
-and Pearson residuals are not available. Needs the RTMB backend (the
-default).
+and Pearson residuals are not available.
 }
 \examples{
 student(link = "identity") # estimate df

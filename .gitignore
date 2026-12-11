@@ -5,6 +5,7 @@ inst/doc
 .Rhistory
 prediction-grids/*
 *.rds
+!tests/testthat/fixtures/*.rds
 *.pdf
 .DS_Store
 sdmTMB.Rproj
@@ -27,7 +28,7 @@ AGENTS.md
 scratch-local/
 /.quarto/
 **/*.quarto_ipynb
-reference-fits/check-*.csv
-reference-fits/validate-*.csv
+reference-fits/check*.csv
+reference-fits/validate*.csv
 reference-fits/timings-local.csv
 reference-fits/ref/session.txt

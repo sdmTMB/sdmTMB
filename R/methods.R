@@ -26,8 +26,6 @@ nobs.sdmTMB <- function(object, ...) {
 #' @noRd
 fitted.sdmTMB <- function(object, ...) {
 
-  if (!"offset" %in% names(object))
-    cli_abort("It looks like this was fit with an older version of sdmTMB. Try sdmTMB:::update_version(fit).")
   if (!is.null(object$tmb_data$stdcurve)) {
     # eDNA: the expected Ct, not the DNA concentration
     eta <- predict(object, newdata = object$data, type = "link",
@@ -125,6 +123,18 @@ confint.sdmTMB <- function(object, parm, level = 0.95, ...) {
   x
 }
 
+# Fixed effects counted by logLik(): every estimated parameter that isn't a
+# random effect. `control$profile` doesn't touch `tmb_random`, but REML adds
+# fixed effects to it, which are still counted.
+n_fixed_pars <- function(object) {
+  reml_random <- object$reml_random
+  if (is.null(reml_random) && isTRUE(object$reml)) {
+    reml_random <- c("b_j", "b_j2", "bs") # fits from before `reml_random` was stored
+  }
+  ran <- setdiff(object$tmb_random, reml_random)
+  sum(!names(object$tmb_obj$env$last.par.best) %in% ran)
+}
+
 #' Extract the log likelihood of a sdmTMB model
 #'
 #' @param object The fitted sdmTMB model object
@@ -134,10 +144,7 @@ confint.sdmTMB <- function(object, parm, level = 0.95, ...) {
 logLik.sdmTMB <- function(object, ...) {
   val <- -object$model$objective
   nobs <- nobs.sdmTMB(object)
-  lpb <- names(object$tmb_obj$env$last.par.best)
-  # REML fixed effects are integrated out but still count as parameters
-  ran <- setdiff(object$tmb_random, c("b_j", "b_j2", "bs"))
-  df <- sum(!lpb %in% ran)
+  df <- n_fixed_pars(object)
   structure(val,
     nobs = nobs, nall = nobs, df = df,
     class = "logLik"
@@ -438,10 +445,7 @@ model.frame.sdmTMB <- function(formula, ...) {
 #' from saved files.
 #'
 #' Unless `control` is supplied, the updated model reuses the fitted model's
-#' [sdmTMBcontrol()] settings, including its backend, regardless of the
-#' current `sdmTMB.backend` option. A supplied `control` replaces these
-#' settings, including the backend (e.g.,
-#' `update(fit, control = sdmTMBcontrol(backend = "rtmb"))`).
+#' [sdmTMBcontrol()] settings. A supplied `control` replaces these settings.
 #'
 #' @param object An sdmTMB model object.
 #' @param formula. Optional updated formula.
@@ -460,6 +464,7 @@ model.frame.sdmTMB <- function(formula, ...) {
 #' @export
 #' @importFrom stats update
 update.sdmTMB <- function(object, formula., ..., evaluate = TRUE) {
+  check_fit_version(object)
   call <- object$call
   new_args <- list(...)
 
@@ -491,15 +496,9 @@ update.sdmTMB <- function(object, formula., ..., evaluate = TRUE) {
     call$data <- object$data
   }
 
-  # keep the fitted controls and backend unless `control` is replaced;
-  # otherwise the backend would re-resolve from the current global option
+  # keep the fitted controls unless `control` is replaced
   if (!"control" %in% names(new_args)) {
-    control <- object$control
-    if (!is.list(control)) control <- sdmTMBcontrol(backend = "tmb")
-    control$backend <- backend_sdmTMB(object)
-    call$control <- control
-  } else if (is.list(new_args$control) && is.null(new_args$control$backend)) {
-    call$control$backend <- backend_sdmTMB(object)
+    call$control <- object$control
   }
 
   # evaluate the updated call if requested

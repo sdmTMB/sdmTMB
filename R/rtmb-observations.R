@@ -70,8 +70,7 @@ rtmb_obs_state <- function(i, m, family, eta, par, theta, prepared, ln_phi_i) {
     state$xi <- rtmb_stdcurve_row_xi(par, prepared, i)
     state$detection_log <- prepared$stdcurve$detection_log
   }
-  if (name %in% c("censored_poisson", "censored_nbinom1", "censored_nbinom2",
-    "censored_binomial", "censored_betabinomial")) {
+  if (.family_has(name, "censored")) {
     state$upr <- fit$upr[i]
   }
   if (name == "censored_betabinomial") state$cens_direct <- fit$cens_direct[i]
@@ -137,7 +136,7 @@ rtmb_observations <- function(par, theta, prepared, eta) {
         next
       }
       i <- group$observed
-      if (!length(i)) next
+      if (!length(i) || !prepared$likelihood) next
       s <- state(i)
       y <- fit$y[i, m]
       log_density <- spec$logpdf(y, s$mu, s)

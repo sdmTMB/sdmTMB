@@ -168,7 +168,7 @@ fit <- sdmTMB(
   data = sim_dat,
   mesh = mesh,
   family = gaussian(),
-  spatial = "on",
+  spatial = "off",
   time = "species_year",
   spatiotemporal = "iid",
   spatial_varying = ~ 0 + factor(species),
