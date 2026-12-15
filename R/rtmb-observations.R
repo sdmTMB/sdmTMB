@@ -105,7 +105,10 @@ rtmb_observations <- function(par, theta, prepared, eta) {
     out$phi_i <- exp(ln_phi_i)
   }
   observing <- prepared$simulate_obs
-  y_i <- if (observing) RTMB::OBS(fit$y) else fit$y
+  y_i <- fit$y
+  # Registered as `y_i`, the name simulate() reports it under, so that
+  # RTMB::checkConsistency() can substitute simulated responses.
+  if (observing) y_i <- RTMB::OBS(y_i)
   simulating <- inherits(y_i, "simref")
   jnll_obs <- rep(0, n)
   devresid <- matrix(0, n, prepared$n_m)
@@ -134,7 +137,7 @@ rtmb_observations <- function(par, theta, prepared, eta) {
       i <- group$observed
       if (!length(i) || !prepared$likelihood) next
       s <- state(i)
-      y <- fit$y[i, m]
+      y <- y_i[i, m]
       log_density <- spec$logpdf(y, s$mu, s)
       jnll_obs[i] <- jnll_obs[i] - fit$weights[i] * log_density
       if (prepared$deviance && !is.null(spec$deviance)) {

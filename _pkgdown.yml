@@ -75,6 +75,7 @@ reference:
   - sdmTMB
   - nonlocal_terms
   - sanity
+  - check_laplace
   - tidy.sdmTMB
   - predict.sdmTMB
   - residuals.sdmTMB

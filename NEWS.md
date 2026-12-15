@@ -1,5 +1,12 @@
 # sdmTMB (development version)
 
+* Add `check_laplace()` to test whether the Laplace approximation is
+  accurate for a fitted model. It runs the simulation check of
+  `TMB::checkConsistency()`, simulating new random effects and observations
+  from the fit. `RTMB::checkConsistency()` previously didn't work on sdmTMB
+  models: the observations it swaps in for simulated ones never reached the
+  likelihood.
+
 * Fix `predict()` erroring with data-dependent terms such as `poly()` or
   `scale()` when `newdata` had too few distinct values (e.g., one row). The
   missing-covariate check re-evaluated these terms on `newdata`; it now
