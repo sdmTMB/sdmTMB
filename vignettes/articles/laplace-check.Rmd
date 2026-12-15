@@ -1,0 +1,251 @@
+---
+title: "Checking the Laplace approximation"
+date: "`r Sys.Date()`"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+bibliography: '../refs.bib'
+csl: '../mee.csl'
+vignette: >
+  %\VignetteIndexEntry{Checking the Laplace approximation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+**If the code in this vignette has not been evaluated, a rendered version is available on the [documentation site](https://sdmTMB.github.io/sdmTMB/index.html) under 'Articles'.**
+
+```{r setup, include = FALSE, cache=FALSE}
+ggplot_installed <- require("ggplot2", quietly = TRUE)
+snuts_installed <- requireNamespace("SparseNUTS", quietly = TRUE) &&
+  requireNamespace("StanEstimators", quietly = TRUE)
+pkgs <- ggplot_installed && snuts_installed
+EVAL <- identical(Sys.getenv("NOT_CRAN"), "true") && pkgs
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.asp = 0.618,
+  eval = EVAL,
+  purl = EVAL
+)
+```
+
+```{r packages, message=FALSE, warning=FALSE}
+library(sdmTMB)
+library(ggplot2)
+```
+
+sdmTMB integrates over the random effects (e.g., the spatial and spatiotemporal random fields) with the Laplace approximation via TMB [@kristensen2016].
+The Laplace approximation treats the random effects as Gaussian given the data and parameters.
+That is usually a good approximation, but it can be poor when the data carry little information about each random effect, such as with binary observations or the encounter component of a delta model.
+When it is poor, variance parameters can be biased, and so can derived quantities such as a biomass index.
+
+This article shows how to:
+
+1. check the Laplace approximation with `check_laplace()`, and
+2. if the check fails, sample the random effects with MCMC using the [SparseNUTS](https://github.com/noaa-afsc/SparseNUTS) package, holding the variance and correlation parameters at their maximum likelihood estimates, and use the samples for predictions and an index.
+
+# Fitting a model
+
+We will fit a delta-gamma model to the Pacific cod survey data, with spatial and spatiotemporal random fields and a separate mean for each year.
+
+```{r fit, results='hide'}
+mesh <- make_mesh(pcod, c("X", "Y"), cutoff = 10)
+fit <- sdmTMB(
+  density ~ 0 + factor(year),
+  data = pcod,
+  mesh = mesh,
+  family = delta_gamma(),
+  time = "year",
+  spatiotemporal = "iid",
+  silent = FALSE
+)
+```
+
+```{r sanity}
+sanity(fit)
+```
+
+# Checking the Laplace approximation
+
+`check_laplace()` simulates new data and random effects from the fitted model many times.
+For each simulated dataset, it calculates the gradient of the marginal log likelihood at the parameter values used to simulate.
+If the Laplace approximation is accurate, these gradients should average to zero.
+The function is a small wrapper for `TMB::checkConsistency()`.
+See `?check_laplace` for details.
+
+```{r check}
+check <- check_laplace(fit, n = 200, seed = 1)
+s <- summary(check)
+s$marginal$p.value
+```
+
+The `marginal` p-value tests whether the gradients average to zero.
+Here it is very small (so small it rounds to zero), so the Laplace approximation is not accurate here.
+
+A small p-value alone doesn't mean the problem matters: with enough simulations, even a tiny error is detectable.
+So look at the estimated bias in each parameter, and compare it to the parameter's standard error.
+The bias is on the internal (e.g., log) scale that sdmTMB estimates parameters on.
+
+```{r check-bias}
+se <- sqrt(diag(fit$sd_report$cov.fixed))
+bias <- data.frame(
+  parameter = names(s$marginal$bias),
+  bias = s$marginal$bias,
+  se = se
+)
+bias$bias_over_se <- bias$bias / bias$se
+bias <- bias[!grepl("^b_j", bias$parameter), ]
+print(bias, digits = 2, row.names = FALSE)
+```
+
+The rows come in pairs for the two model components: the first is the encounter (binomial) component and the second is the positive (gamma) component.
+The largest bias is in `ln_tau_E` for the encounter component, which controls the spatiotemporal standard deviation.
+A bias that is a substantial fraction of the standard error (here, more than one standard error) is worth taking seriously.
+If all the biases were a small fraction of their standard errors, we could stop here and keep the Laplace approximation.
+
+The `joint` test in `summary(check)` checks that the model's simulator matches its likelihood.
+A small joint p-value points to a problem with the model's code rather than with the Laplace approximation.
+
+# Sampling the random effects with SparseNUTS
+
+One fix is to sample the random effects with MCMC instead of approximating them.
+Sampling all parameters is possible, but the variance and correlation parameters are often slow to mix and need priors.
+A practical alternative is to fix those parameters at their maximum likelihood estimates and sample the fixed effects and random effects.
+These sample quickly, and the Laplace approximation's Gaussian assumption no longer enters predictions or the index.
+
+We fix (map) every parameter except the fixed effects (`b_j` and `b_j2`) at its estimate.
+
+```{r fixed, results='hide'}
+pars <- get_pars(fit)
+hyper <- setdiff(unique(names(fit$tmb_obj$par)), c("b_j", "b_j2"))
+hyper
+map <- lapply(pars[hyper], function(x) factor(rep(NA, length(x))))
+fit_fixed <- update(
+  fit,
+  control = sdmTMBcontrol(start = pars[hyper], map = map),
+  bayesian = TRUE
+)
+```
+
+The `bayesian = TRUE` argument turns on Jacobian adjustments for transformed parameters.
+It has no effect here, since all transformed parameters are fixed, but it is good practice for any model passed to a sampler.
+
+SparseNUTS is not on CRAN.
+To install it, first install its dependency StanEstimators (here from R-universe, which avoids compiling it), then install SparseNUTS from GitHub:
+
+```{r install-snuts, eval=FALSE}
+install.packages("StanEstimators",
+  repos = c("https://andrjohns.r-universe.dev", "https://cloud.r-project.org"))
+remotes::install_github("noaa-afsc/SparseNUTS")
+```
+
+`SparseNUTS::sample_snuts()` samples a TMB model with the no-U-turn sampler from Stan.
+It uses the sparse precision matrix from the fitted model to rescale the posterior and remove its correlations and to choose starting values, so it needs only a short warmup [@monnahan2026].
+Leaving `num_warmup` at its default lets the package pick the warmup length.
+**Ordinarily, you would use more samples (e.g., try 500 or 1000), but we use only 200 here so that this vignette article can build quickly on a server.**
+The model is already optimized above, so we set `skip_optimization = TRUE`.
+
+```{r snuts, message=FALSE, warning=FALSE, results='hide'}
+samp <- SparseNUTS::sample_snuts(
+  fit_fixed$tmb_obj,
+  num_samples = 200,
+  chains = 4,
+  cores = 4,
+  skip_optimization = TRUE,
+  seed = 1,
+  refresh = 0
+)
+```
+
+By default, in this case, SparseNUTS used 150 warmup iterations.
+
+Before using the samples, check the diagnostics.
+Following @vehtari2021, look for no divergent transitions, R-hat values below 1.01, and a minimum bulk effective sample size (ESS) of at least 400 (100 per chain).
+With thousands of random effects, a few R-hat values may land just above 1.01 by chance.
+
+```{r snuts-diag}
+samp
+```
+
+If these checks fail, run more samples (`num_samples`) or see the [SparseNUTS documentation](https://noaa-afsc.github.io/SparseNUTS/) for tuning options.
+
+# Predictions and an index from the samples
+
+To predict, pass a matrix of posterior draws to `predict()` through `mcmc_samples`, with one row per parameter and one column per draw.
+`extract_samples()` returns one row per draw, so we transpose it.
+Predicting on a large grid for thousands of draws uses a lot of memory, so we keep every 2nd draw (400 in total), which is plenty for an index here.
+
+```{r predict}
+draws <- t(as.matrix(SparseNUTS::extract_samples(samp)))
+draws <- draws[, seq(1, ncol(draws), by = 2)]
+grid <- replicate_df(qcs_grid, "year", unique(pcod$year))
+pred <- predict(fit_fixed, newdata = grid, mcmc_samples = draws)
+dim(pred)
+```
+
+Each column is one posterior draw of the prediction (in link space) for every grid cell.
+For example, the posterior mean and standard deviation for 2017:
+
+```{r predict-map}
+grid$mean <- apply(exp(pred), 1, mean)
+ggplot(subset(grid, year == 2017), aes(X, Y, fill = mean)) +
+  geom_raster() +
+  scale_fill_viridis_c(trans = "sqrt") +
+  coord_fixed() +
+  labs(fill = "Posterior\nmean density")
+```
+
+`get_index_sims()` sums the draws over the grid in each year.
+The grid cells are 2 km x 2 km, so each has an area of 4 km^2^.
+We summarize the draws with their mean, which is what the bias-corrected index from `get_index()` estimates.
+
+```{r index-mcmc, message=FALSE}
+index_mcmc <- get_index_sims(pred, area = rep(4, nrow(grid)), est_function = mean)
+```
+
+We can ignore that warning, which doesn't know that `pred` comes from MCMC sampling vs. sampling from the TMB joint precision matrix.
+
+For comparison, here is the index from the Laplace approximation with bias correction:
+
+```{r index-laplace}
+index_laplace <- get_index(fit, newdata = grid, area = 4, bias_correct = TRUE)
+```
+
+```{r index-plot}
+index_mcmc$method <- "SparseNUTS"
+index_laplace$method <- "Laplace"
+cols <- c("year", "est", "lwr", "upr", "method")
+both <- rbind(index_laplace[, cols], index_mcmc[, cols])
+ggplot(both, aes(year, est / 1000)) +
+  geom_line(aes(colour = method)) +
+  geom_ribbon(aes(ymin = lwr / 1000, ymax = upr / 1000, fill = method), alpha = 0.3) +
+  coord_cartesian(ylim = c(0, NA)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+  labs(x = "Year", y = "Biomass", colour = "Method", fill = "Method") +
+  scale_colour_brewer(palette = "Dark2") +
+  scale_fill_brewer(palette = "Dark2") +
+  theme_light()
+```
+
+The ratio of the two indices and of their standard errors (on the log scale):
+
+```{r index-compare}
+data.frame(
+  year = index_laplace$year,
+  ratio = index_laplace$est / index_mcmc$est,
+  se_ratio = index_laplace$se / index_mcmc$se
+)
+```
+
+In this example, the Laplace index is somewhat lower than the MCMC index in every year and its standard errors are slightly narrower.
+The differences are modest relative to the uncertainty, but they are consistent across years.
+
+# Summary
+
+* Run `check_laplace()` on models whose estimates matter (e.g., when using a standardized index in a stock assessment), especially those with binary data or delta families.
+* Judge the result by the size of the biases relative to the standard errors, not by the p-value alone.
+* If the biases are large, sample the fixed and random effects with `SparseNUTS::sample_snuts()`, holding the variance and correlation parameters at their maximum likelihood estimates, and check R-hat, ESS and divergences.
+* Pass the draws to `predict(..., mcmc_samples = )` and `get_index_sims()` for predictions and an index.
+
+# References

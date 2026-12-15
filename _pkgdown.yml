@@ -25,6 +25,7 @@ articles:
 - title: Model Estimation and Inference
   contents:
   - articles/residual-checking
+  - articles/laplace-check
   - articles/cross-validation
   - articles/bayesian
   - articles/custom-priors

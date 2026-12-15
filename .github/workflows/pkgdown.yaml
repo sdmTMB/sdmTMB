@@ -44,6 +44,8 @@ jobs:
           remotes::install_cran("rnaturalearth")
           remotes::install_cran("rnaturalearthdata")
           remotes::install_cran("pROC")
+          install.packages("StanEstimators", repos = c("https://andrjohns.r-universe.dev", "https://cloud.r-project.org"))
+          remotes::install_github("noaa-afsc/SparseNUTS")
           install.packages("Matrix", type = "source")
           install.packages("TMB", type = "source")
         shell: Rscript {0}
