@@ -2,71 +2,85 @@
 % Please edit documentation in R/check-laplace.R
 \name{check_laplace}
 \alias{check_laplace}
+\alias{print.sdmTMB_laplace_check}
 \title{Check the Laplace approximation with simulation}
 \usage{
-check_laplace(object, n = 100, par = NULL, seed = NULL, fast = TRUE, ...)
+check_laplace(object, n = 100, ...)
+
+\method{print}{sdmTMB_laplace_check}(x, digits = 2, ...)
 }
 \arguments{
 \item{object}{An object from \code{\link[=sdmTMB]{sdmTMB()}}.}
 
-\item{n}{Number of simulations. Need at least as many as there are fixed
-effect parameters (\code{length(object$model$par)}); a few hundred gives a more
-reliable test.}
-
-\item{par}{Fixed effect parameter vector to simulate from and test at.
-Defaults to the maximum likelihood estimates.}
-
-\item{seed}{Random seed, or \code{NULL} to leave it unset.}
-
-\item{fast}{Use RTMB's faster check, which tapes the model once with the
-observations as parameters. Some families can't be taped this way; those
-fall back to rebuilding the model for each simulation.}
+\item{n}{Number of simulations. Must be greater than the number of
+estimated (non-random) parameters, \code{length(object$model$par)}, so that
+\code{\link[=summary]{summary()}} can invert the covariance of the simulated gradients. A few
+hundred gives a more reliable test.}
 
 \item{...}{Passed to \code{\link[RTMB:checkConsistency]{RTMB::checkConsistency()}}. For example,
 \code{estimate = TRUE} also refits the model to each simulated data set.}
+
+\item{x}{An object from \code{\link[=check_laplace]{check_laplace()}}.}
+
+\item{digits}{Number of significant digits to print.}
 }
 \value{
-An object of class \code{checkConsistency}. Use \code{\link[=summary]{summary()}} on it to get
-(1) \code{marginal$p.value}: a test of whether the Laplace approximation is
-consistent, (2) \code{marginal$bias}: the implied bias in each fixed effect
-parameter (on its internal scale, e.g., \code{ln_tau_O}), and (3) the same for
-the \code{joint} likelihood, which tests whether simulation and likelihood agree
-and should not be significant.
+An object of class \code{sdmTMB_laplace_check} (which also inherits from
+\code{checkConsistency}). Printing it shows (1) the marginal p-value, a test of
+whether the Laplace approximation is accurate, (2) the joint p-value, a test
+of whether the model's simulation and likelihood agree, which should not be
+small, and (3) the implied bias in each estimated parameter (on its internal
+scale, e.g., \code{ln_tau_O}) next to its standard error. Parameters with more
+than one element are numbered in order (e.g., \code{ln_tau_E[1]} and
+\code{ln_tau_E[2]} for the two components of a delta model). \code{\link[=summary]{summary()}} returns
+these as a list (\code{marginal$p.value}, \code{marginal$bias}, \code{joint$p.value}).
 }
 \description{
 Tests whether the Laplace approximation is accurate for a fitted model with
-the simulation check of \code{\link[TMB:checkConsistency]{TMB::checkConsistency()}}. Each simulation draws new
+the simulation check of \code{\link[RTMB:checkConsistency]{RTMB::checkConsistency()}}. Each simulation draws new
 random effects and observations from the fitted model and takes the gradient
 of the marginal negative log likelihood at the fitted fixed effects. If the
 Laplace approximation is accurate, these gradients average zero.
 }
 \details{
-A small marginal p-value with a non-significant joint p-value means the
-error is in the Laplace approximation, not the model. Small p-values can
-arise from a small but real bias, so look at the size of \code{marginal$bias}
-compared to the standard errors in \code{object$sd_report}. Models with few
-observations per random effect value (e.g., binary data with spatiotemporal
-fields) are the most likely to fail.
+If the marginal p-value is small but the joint p-value is not, the Laplace
+approximation is likely inaccurate for this model. Small p-values can
+arise from a small but real bias, so look at the size of each bias compared
+to its standard error (\code{bias/se} in the printed output, which is sorted by
+its absolute value). A bias that is small relative to the standard error is
+unlikely to matter. Whether a larger one matters depends on how the
+parameter affects the quantities you're interested in. The bias estimates
+are themselves noisy, so use more simulations before acting on a borderline
+result.
 
 Priors on fixed effects (see \code{\link[=sdmTMBpriors]{sdmTMBpriors()}}) add their gradient to both
 tests, so check a model fit without them.
+
+The check first tries RTMB's faster method, which tapes the model once with
+the observations as parameters. Some families can't be taped this way; for
+those, the model is rebuilt for each simulation instead, which is slower.
 
 Models fit with REML (\code{reml = TRUE}) can't be checked, since their fixed
 effects are integrated as random effects and aren't simulated.
 }
 \examples{
 \dontshow{if (require("RTMB", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-mesh <- make_mesh(pcod_2011, c("X", "Y"), cutoff = 20)
-fit <- sdmTMB(present ~ 1, data = pcod_2011, mesh = mesh,
-  family = binomial())
-chk <- check_laplace(fit, n = 20, seed = 1) # use more simulations
+mesh <- make_mesh(pcod_2011, c("X", "Y"), cutoff = 10)
+fit <- sdmTMB(present ~ 1, data = pcod_2011, mesh = mesh, family = binomial())
+set.seed(1)
+chk <- check_laplace(fit, n = 100)
+chk
 s <- summary(chk)
-s$marginal
-s$joint$p.value
+s$marginal$p.value
 \dontshow{\}) # examplesIf}
 }
 \references{
 Kristensen, K., Nielsen, A., Berg, C. W., Skaug, H., & Bell, B. M. (2016).
 TMB: Automatic differentiation and Laplace approximation. Journal of
 Statistical Software, 70(5), 1–21. \doi{10.18637/jss.v070.i05}
+
+Kristensen, K., Nielsen, A., Albertsen, C. M., Berg, C. W., & Trijoulet, V.
+(2026). RTMB: An R package for fitting latent variable models with Template
+Model Builder. Ecology and Evolution, 16(11), e74572.
+\doi{10.1002/ece3.74572}
 }

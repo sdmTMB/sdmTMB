@@ -71,40 +71,29 @@ sanity(fit)
 `check_laplace()` simulates new data and random effects from the fitted model many times.
 For each simulated dataset, it calculates the gradient of the marginal log likelihood at the parameter values used to simulate.
 If the Laplace approximation is accurate, these gradients should average to zero.
-The function is a small wrapper for `TMB::checkConsistency()`.
+The function is a small wrapper for `RTMB::checkConsistency()` [@kristensen2026].
 See `?check_laplace` for details.
 
 ```{r check}
-check <- check_laplace(fit, n = 200, seed = 1)
-s <- summary(check)
-s$marginal$p.value
+set.seed(1)
+check <- check_laplace(fit, n = 200)
+check
 ```
 
-The `marginal` p-value tests whether the gradients average to zero.
-Here it is very small (so small it rounds to zero), so the Laplace approximation is not accurate here.
+The marginal p-value tests whether the gradients average to zero.
+Here it is very small, so the Laplace approximation is not accurate here.
 
 A small p-value alone doesn't mean the problem matters: with enough simulations, even a tiny error is detectable.
-So look at the estimated bias in each parameter, and compare it to the parameter's standard error.
+So look at the estimated bias in each parameter compared to its standard error (`bias/se`), which the output sorts from largest to smallest.
 The bias is on the internal (e.g., log) scale that sdmTMB estimates parameters on.
+Parameters with more than one element are numbered: in a delta model, `[1]` is the encounter (binomial) component and `[2]` is the positive (gamma) component for parameters such as `ln_tau_E`.
+The fixed effects are numbered in order, with `b_j` for the encounter component and `b_j2` for the positive component.
 
-```{r check-bias}
-se <- sqrt(diag(fit$sd_report$cov.fixed))
-bias <- data.frame(
-  parameter = names(s$marginal$bias),
-  bias = s$marginal$bias,
-  se = se
-)
-bias$bias_over_se <- bias$bias / bias$se
-bias <- bias[!grepl("^b_j", bias$parameter), ]
-print(bias, digits = 2, row.names = FALSE)
-```
-
-The rows come in pairs for the two model components: the first is the encounter (binomial) component and the second is the positive (gamma) component.
-The largest bias is in `ln_tau_E` for the encounter component, which controls the spatiotemporal standard deviation.
+The largest bias is in `ln_tau_E[1]`, which controls the spatiotemporal standard deviation in the encounter component.
 A bias that is a substantial fraction of the standard error (here, more than one standard error) is worth taking seriously.
 If all the biases were a small fraction of their standard errors, we could stop here and keep the Laplace approximation.
 
-The `joint` test in `summary(check)` checks that the model's simulator matches its likelihood.
+The joint test checks that the model's simulator matches its likelihood.
 A small joint p-value points to a problem with the model's code rather than with the Laplace approximation.
 
 # Sampling the random effects with SparseNUTS

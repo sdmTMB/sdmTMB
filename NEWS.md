@@ -2,7 +2,7 @@
 
 * Add `check_laplace()` to test whether the Laplace approximation is
   accurate for a fitted model. It runs the simulation check of
-  `TMB::checkConsistency()`, simulating new random effects and observations
+  `RTMB::checkConsistency()`, simulating new random effects and observations
   from the fit. `RTMB::checkConsistency()` previously didn't work on sdmTMB
   models: the observations it swaps in for simulated ones never reached the
   likelihood.
