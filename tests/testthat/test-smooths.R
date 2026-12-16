@@ -522,3 +522,49 @@ test_that("smoother linear terms are named with by smooths and cyclic smooths", 
     c(paste0("sdepth_scaled:fyear", c(2011, 2013, 2015, 2017)), "sY")
   )
 })
+
+test_that("predict() and emmeans() reuse the fitted smoother reparameterization", {
+  skip_on_cran()
+  skip_if_not_installed("emmeans")
+  # Floating-point noise in the stored penalty (e.g., a fit moved between
+  # machines) can flip or rotate eigenvectors if `mgcv::smooth2random()` is
+  # rerun at prediction. s(X, Y) has a 2-D null space, so it can rotate.
+  set.seed(1)
+  d <- pcod_2011
+  d$month <- sample(1:12, nrow(d), replace = TRUE)
+  fit <- sdmTMB(
+    density ~ s(month, bs = "cc", k = 6) + s(depth_scaled) + s(X, Y, k = 10),
+    data = d, spatial = "off", family = delta_gamma(),
+    knots = list(month = c(0.5, 12.5))
+  )
+  expect_false(is.null(fit$smoothers$re_out))
+  eta <- fit$tmb_obj$report(fit$tmb_obj$env$last.par.best)$eta_i
+  perturb <- function(object, seed) {
+    set.seed(seed)
+    for (i in seq_along(object$smoothers$basis_out)) {
+      S <- object$smoothers$basis_out[[i]][[1]]$S[[1]]
+      E <- matrix(rnorm(length(S), sd = 1e-13), nrow(S))
+      object$smoothers$basis_out[[i]][[1]]$S[[1]] <- S + (E + t(E)) / 2
+    }
+    object
+  }
+  emm <- function(object, m) {
+    as.data.frame(emmeans::emmeans(object, ~ depth_scaled,
+      at = list(depth_scaled = c(-1, 1)), model = m))$emmean
+  }
+  emm_fit <- lapply(1:2, function(m) emm(fit, m))
+  for (seed in 1:10) {
+    fit_p <- perturb(fit, seed)
+    p <- predict(fit_p)
+    expect_equal(p$est1, eta[, 1], tolerance = 1e-8)
+    expect_equal(p$est2, eta[, 2], tolerance = 1e-8)
+    p1 <- predict(fit_p, newdata = d[1, ])
+    expect_equal(c(p1$est1, p1$est2), eta[1, ], tolerance = 1e-8)
+    for (m in 1:2) expect_equal(emm(fit_p, m), emm_fit[[m]], tolerance = 1e-8)
+  }
+  # fits from before `re_out` was stored recompute it, with a warning:
+  fit_old <- fit
+  fit_old$smoothers$re_out <- NULL
+  expect_warning(p <- predict(fit_old), "Refit")
+  expect_equal(p$est1, eta[, 1], tolerance = 1e-8)
+})
