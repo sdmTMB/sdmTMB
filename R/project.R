@@ -213,7 +213,8 @@ project <- function(
     cli_abort("`sims_var` must be `NULL` or one non-empty character value.")
   }
   type <- match.arg(type)
-  if (length(model) != 1L || !(is.na(model) || model %in% c(1, 2))) {
+  if (length(model) != 1L || !((is.logical(model) && is.na(model)) ||
+      (is.numeric(model) && (is.na(model) || model %in% c(1, 2))))) {
     cli_abort("`model` must be one of `NA`, `1`, or `2`.")
   }
   project_elements <- c("est", "est1", "est2", "epsilon_st")

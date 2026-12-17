@@ -494,10 +494,38 @@ test_that("project() type and model match predict()", {
   ind <- suppressMessages(get_index_sims(draws$est))
   expect_identical(ind$year, sort(unique(grid$year)))
 
+  # re_form = NA gives population-level projections, as in predict():
+  for (type in c("link", "response")) {
+    expect_equal(proj(fit, type = type, re_form = NA)$est[historical, 1],
+      predict(fit, nd, type = type, re_form = NA)$est, ignore_attr = TRUE)
+  }
+
   expect_error(proj(fit, model = 3), "model")
+  expect_error(proj(fit, model = TRUE), "model")
+  expect_error(proj(fit, model = "1"), "model")
   expect_error(proj(fit, type = "response", sims_var = "proj_eta"), "default output")
   expect_error(proj(fit, model = 1, return_tmb_report = TRUE), "default output")
   expect_error(proj(fit, elements = "est1", sims_var = "proj_eta"), "default output")
+})
+
+test_that("project() response draws use each draw's dispersion", {
+  skip_on_cran()
+
+  # The combined response is computed in the objective at each draw's
+  # parameters, the components in R; they agree only if R uses each draw's
+  # `phi`, which the truncated negative binomial mean depends on.
+  d <- pcod_2011
+  d$count <- round(d$density / 10)
+  mesh <- make_mesh(d, c("X", "Y"), cutoff = 20)
+  fit <- sdmTMB(
+    count ~ 1, data = d, mesh = mesh, time = "year", spatial = "off",
+    spatiotemporal = "iid", family = delta_truncated_nbinom2()
+  )
+  nd <- replicate_df(qcs_grid[seq_len(100), ], "year", c(2015L, 2017L, 2019L))
+  set.seed(1)
+  out <- project(fit, nd, nsim = 3, type = "response",
+    elements = c("est", "est1", "est2"), silent = TRUE)
+  expect_equal(out$est, out$est1 * out$est2, ignore_attr = TRUE)
 })
 
 test_that("project() pads delta spatiotemporal fields by active component", {
