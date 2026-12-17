@@ -21,11 +21,16 @@ get_smooth_terms <- function(terms) {
   c(x1, x2)
 }
 
-parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL, basis_prev = NULL) {
+# At prediction (`newdata` given), reuse the fit-time basis (`basis_prev`) and
+# reparameterization (`re_prev`, from smoother_re()): rerunning
+# `mgcv::smooth2random()` can flip basis columns (#561).
+parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL,
+                            basis_prev = NULL, re_prev = NULL) {
   terms <- all_terms(formula)
   smooth_i <- get_smooth_terms(terms)
   basis <- list()
   basis_out <- list()
+  re_out <- list()
   Zs <- list()
   Xs <- list()
   zs_basis <- integer(0) # basis index for each penalized block in `Zs`
@@ -50,15 +55,18 @@ parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL, basis_p
           knots = knots, absorb.cons = TRUE, modCon = 3,
           diagonal.penalty = FALSE
         )
+        re_out[[i]] <- list()
       } else {
         basis[[i]] <- basis_prev[[i]] # predicting on new data
       }
       for (j in seq_along(basis[[i]])) { # elements > 1 with `by` terms
         ns_Xf <- ns_Xf + 1
         xf_term[ns_Xf] <- smterms[i]
-        rasm <- mgcv::smooth2random(basis[[i]][[j]], names(data), type = 2)
-        if (!is.null(newdata)) {
-          rasm <- s2rPred(basis[[i]][[j]], rasm, newdata)
+        if (is.null(newdata)) {
+          rasm <- mgcv::smooth2random(basis[[i]][[j]], names(data), type = 2)
+          re_out[[i]][[j]] <- trim_s2r(rasm)
+        } else {
+          rasm <- s2rPred(basis[[i]][[j]], re_prev[[i]][[j]], newdata)
         }
         for (k in seq_along(rasm$rand)) { # elements > 1 with if s(x, y) or t2()
           ns <- ns + 1
@@ -80,9 +88,42 @@ parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL, basis_p
     Xs <- matrix(nrow = 0L, ncol = 0L)
   }
   list(Xs = Xs, Zs = Zs, has_smooths = has_smooths, labels = labels,
-    classes = classes, basis_out = basis_out,
+    classes = classes, basis_out = basis_out, re_out = re_out,
     sm_dims = sm_dims, b_smooth_start = b_smooth_start,
     xf_dims = xf_dims, zs_basis = zs_basis, xf_term = xf_term)
+}
+
+# The fit-time smoother reparameterization for prediction. Fits from before it
+# was stored (`re_out`) recompute it and warn only if that doesn't reproduce
+# the fitted smoother matrices (e.g., a fit moved to another machine; #561).
+smoother_re <- function(object) {
+  sm <- object$smoothers
+  if (!is.null(sm$re_out) || !isTRUE(sm$has_smooths)) return(sm$re_out)
+  re <- lapply(sm$basis_out, function(b) lapply(b, function(x) {
+    trim_s2r(mgcv::smooth2random(x, names(object$data), type = 2))
+  }))
+  check <- parse_smoothers(sm$formula_no_bars, data = object$data,
+    newdata = object$data, basis_prev = sm$basis_out, re_prev = re)
+  same <- isTRUE(all.equal(check$Zs, object$tmb_data$Zs, check.attributes = FALSE)) &&
+    isTRUE(all.equal(check$Xs, object$tmb_data$Xs, check.attributes = FALSE))
+  if (!same) {
+    cli_warn(c(
+      "Predictions from this model's smoothers don't match the fitted model.",
+      "i" = "It was fit with an earlier sdmTMB version, probably on a different machine or with different R, BLAS, or mgcv versions.",
+      "i" = "Refit the model with the installed sdmTMB version."
+    ))
+  }
+  re
+}
+
+# Keep only what `s2rPred()` needs from `mgcv::smooth2random()` output: drop
+# the data-sized matrices but keep each random block's names and "s.label".
+trim_s2r <- function(re) {
+  rand <- lapply(re$rand, function(z) {
+    structure(z[0L, , drop = FALSE], s.label = attr(z, "s.label"))
+  })
+  list(rand = rand, trans.U = re$trans.U, trans.D = re$trans.D,
+    rind = re$rind, pen.ind = re$pen.ind)
 }
 
 # from mgcv docs ?mgcv::smooth2random
