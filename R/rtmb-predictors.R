@@ -114,6 +114,7 @@ rtmb_threshold <- function(x, threshold, type, m) {
 rtmb_combined_projection <- function(projected, theta, prepared) {
   "[<-" <- RTMB::ADoverload("[<-")
   rows <- prepared$proj
+  keep <- prepared$combined_parts
   pop_pred <- prepared$pop_pred
   n <- nrow(projected$eta)
   fe <- eta <- response <- rep(0, n)
@@ -134,19 +135,22 @@ rtmb_combined_projection <- function(projected, theta, prepared) {
         delta = rtmb_link(mu[[1L]] * mu[[2L]], family$link[[2L]]),
         poisson_link = x[i, 1L] + x[i, 2L])
     }
-    mu_fe <- means(projected$fe)
-    mu_eta <- means(projected$eta)
-    fe[i] <- link(projected$fe, mu_fe)
-    eta[i] <- link(projected$eta, mu_eta)
-    x <- if (pop_pred) projected$fe else projected$eta
-    mu <- if (pop_pred) mu_fe else mu_eta
-    response[i] <- switch(family$combine,
-      single = rtmb_component_mean(x[i, 1L], family, 1L, theta),
-      delta = rtmb_component_mean(x[i, 1L], family, 1L, theta, mu[[1L]]) *
-        rtmb_component_mean(x[i, 2L], family, 2L, theta, mu[[2L]]),
-      poisson_link = exp(x[i, 1L] + x[i, 2L]))
+    mu_fe <- if (keep[["fe"]] || (keep[["response"]] && pop_pred)) means(projected$fe)
+    mu_eta <- if (keep[["eta"]] || (keep[["response"]] && !pop_pred)) means(projected$eta)
+    if (keep[["fe"]]) fe[i] <- link(projected$fe, mu_fe)
+    if (keep[["eta"]]) eta[i] <- link(projected$eta, mu_eta)
+    if (keep[["response"]]) {
+      x <- if (pop_pred) projected$fe else projected$eta
+      mu <- if (pop_pred) mu_fe else mu_eta
+      response[i] <- switch(family$combine,
+        single = rtmb_component_mean(x[i, 1L], family, 1L, theta),
+        delta = rtmb_component_mean(x[i, 1L], family, 1L, theta, mu[[1L]]) *
+          rtmb_component_mean(x[i, 2L], family, 2L, theta, mu[[2L]]),
+        poisson_link = exp(x[i, 1L] + x[i, 2L]))
+    }
   }
-  list(fe = fe, eta = eta, response = response)
+  list(fe = if (keep[["fe"]]) fe, eta = if (keep[["eta"]]) eta,
+    response = if (keep[["response"]]) response)
 }
 
 # Mixture families project the mean of both components: the positive

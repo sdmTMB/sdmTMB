@@ -1231,6 +1231,7 @@ sdmTMB <- function(
     do_rsr = as.integer(isTRUE(control$get_rsr)),
     calc_se = 0L,
     pop_pred = 0L,
+    calc_combined = c(1L, 1L, 1L), # fe, eta, response
     short_newdata = 0L,
     weights_i = if (!is.null(weights)) weights else rep(1, NROW(y_i)),
     area_i = rep(1, NROW(y_i)),

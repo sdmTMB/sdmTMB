@@ -75,6 +75,11 @@ rtmb_prepare <- function(data) {
     adreport_projection = on(data$calc_se),
     derived = on(data$do_predict) & c(total = on(data$calc_index_totals),
       weighted_avg = on(data$calc_weighted_avg), eao = on(data$calc_eao)),
+    # Combined two-component projections to compute; project() skips those it
+    # doesn't use. Saved fits without the flag compute all of them.
+    combined_parts = stats::setNames(
+      if (is.null(data$calc_combined)) rep(TRUE, 3L) else data$calc_combined == 1L,
+      c("fe", "eta", "response")),
     index = list(link = rtmb_code_name(data$link_pred, .valid_link),
       time_include = data$proj_time_include == 1L)
   )
@@ -91,6 +96,10 @@ rtmb_prepare <- function(data) {
   if (on(data$do_predict)) {
     prepared$proj <- rtmb_row_inputs(data, prepared$families,
       projection = TRUE)
+  }
+  # Derived indices and projected standard errors use them all.
+  if (any(prepared$derived) || prepared$adreport_projection) {
+    prepared$combined_parts[] <- TRUE
   }
   prepared
 }
