@@ -385,3 +385,25 @@ test_that("predict() can draw random effects only with sample_fe = FALSE", {
     "requires a model with random effects"
   )
 })
+
+test_that("rmvnorm_chol() chunked draws match drawing all at once", {
+  n <- 20
+  Q <- Matrix::bandSparse(n, k = c(0, 1),
+    diagonals = list(rep(2.5, n), rep(-1, n - 1)), symmetric = TRUE)
+  Q <- methods::as(Q, "CsparseMatrix")
+  L <- Matrix::Cholesky(Q, super = TRUE)
+  mu <- seq_len(n) / n
+  set.seed(1)
+  all <- rmvnorm_chol(mu, L, 7, chunk = 7)
+  set.seed(1)
+  chunked <- rmvnorm_chol(mu, L, 7, chunk = 3)
+  expect_equal(chunked, all)
+  expect_equal(dim(chunked), c(n, 7L))
+  expect_null(dimnames(chunked))
+  expect_equal(dim(rmvnorm_chol(mu, L, 0)), c(n, 0L))
+
+  # row names come from the precision matrix:
+  dimnames(Q) <- list(letters[seq_len(n)], letters[seq_len(n)])
+  L <- Matrix::Cholesky(Q, super = TRUE)
+  expect_identical(rownames(rmvnorm_chol(mu, L, 2, chunk = 1)), letters[seq_len(n)])
+})

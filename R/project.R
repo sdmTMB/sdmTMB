@@ -515,13 +515,15 @@ project_historical_draws <- function(
     lpb, sd_report, nsim, sample_fe, sample_historical_re
 ) {
   re_index <- project_historical_re_indices(lpb)
-  lp <- lpb %o% rep(1, nsim)
   if (sample_fe) {
     lp <- project_joint_draws(lpb, sd_report, nsim)
     if (!sample_historical_re && length(re_index)) {
       lp[re_index, ] <- lpb[re_index]
     }
-  } else if (sample_historical_re && length(re_index)) {
+    return(lp)
+  }
+  lp <- lpb %o% rep(1, nsim)
+  if (sample_historical_re && length(re_index)) {
     lp[re_index, ] <- project_conditional_draws(
       mu = lpb, sd_report = sd_report, indices = re_index, nsim = nsim
     )

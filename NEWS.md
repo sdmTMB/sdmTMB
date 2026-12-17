@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* Reduce peak memory when drawing from the joint precision matrix (e.g.,
+  `predict(nsim = ...)`, `project()`, and simulation-based residuals) by
+  making draws in chunks. `project()` also no longer allocates an unused
+  matrix the size of its draws. Drawing is also slightly faster. Draws for a
+  given seed are unchanged up to floating-point rounding.
+
 * Add `type`, `model`, and `elements` arguments to `project()`. `type` and
   `model` work as in `predict()`: `type = "response"` returns projections of
   the expected value of the response, and for delta models `est` combines both

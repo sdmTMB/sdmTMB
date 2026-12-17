@@ -169,11 +169,25 @@ rmvnorm_prec <- function(mu, tmb_sd, n_sims) {
   rmvnorm_chol(mu, L, n_sims)
 }
 
-# Draws from N(mu, Q^-1) given a sparse Cholesky factor `L` of Q
-rmvnorm_chol <- function(mu, L, n_sims) {
-  z <- matrix(stats::rnorm(length(mu) * n_sims), ncol = n_sims)
-  z <- Matrix::solve(L, z, system = "Lt")
-  z <- Matrix::solve(L, z, system = "Pt")
-  z <- as.matrix(z)
-  mu + z
+# Draws from N(mu, Q^-1) given a sparse Cholesky factor `L` of Q. The solves
+# make several dense copies of their right-hand side, so draws are made in
+# chunks into one matrix to keep peak memory down. The normals are taken in
+# the same order, so draws match drawing all at once to rounding.
+rmvnorm_chol <- function(mu, L, n_sims, chunk = NULL) {
+  # Chunks of ~100 MB of normals bound memory; at least 25 draws per chunk,
+  # since each chunk adds two passes over `L`.
+  if (is.null(chunk)) chunk <- max(25L, floor(1.25e7 / max(length(mu), 1L)))
+  out <- NULL
+  for (j in split(seq_len(n_sims), ceiling(seq_len(n_sims) / chunk))) {
+    z <- matrix(stats::rnorm(length(mu) * length(j)), ncol = length(j))
+    z <- Matrix::solve(L, z, system = "Lt")
+    z <- as.matrix(Matrix::solve(L, z, system = "Pt"))
+    if (is.null(out)) {
+      out <- matrix(0, nrow(z), n_sims)
+      rownames(out) <- rownames(z)
+    }
+    out[, j] <- mu + z
+  }
+  if (is.null(out)) out <- matrix(numeric(), length(mu), 0L)
+  out
 }
