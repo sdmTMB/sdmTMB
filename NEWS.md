@@ -1,27 +1,18 @@
 # sdmTMB (development version)
 
-* Reduce peak memory when drawing from the joint precision matrix (e.g.,
-  `predict(nsim = ...)`, `project()`, and simulation-based residuals) by
-  making draws in chunks. `project()` also no longer allocates an unused
-  matrix the size of its draws. Drawing is also slightly faster. Draws for a
-  given seed are unchanged up to floating-point rounding. Unless
-  `silent = TRUE`, `project()` now shows a progress bar for slow parameter
-  draws and a message before factoring a large joint precision matrix.
+* **Breaking change:** `project()` now returns only `est` by default. Use
+  the new `elements` argument to also return the spatiotemporal fields
+  (`elements = c("est", "epsilon_st")`) or, for delta models, each component
+  (`"est1"`, `"est2"`). Returning only what you need saves memory.
 
-* Add `type`, `model`, and `elements` arguments to `project()`. `type` and
-  `model` work as in `predict()`: `type = "response"` returns projections of
-  the expected value of the response, and for delta models `est` combines both
-  components by default (`model = NA`). `elements` sets which matrices to
-  return: by default, only `est`. **This is a breaking change**: the
-  spatiotemporal fields (`epsilon_st`) and, for delta models, the components
-  (`est1`, `est2`) are no longer returned unless requested, e.g., with
-  `elements = c("est", "epsilon_st")`. Each is a matrix with one row per row
-  of `newdata` and one column per draw, so this saves memory. `project()` also
-  skips computing combined delta-model predictions it doesn't need, and
-  `predict()` and `project()` no longer compute each delta component's mean
-  twice. The `est` matrix now has the attributes of `predict(nsim = ...)`
-  draws, so it can be passed to `get_index_sims()`. Previously, `type` passed
-  to `project()` was silently ignored.
+* Add `type` and `model` arguments to `project()`, as in `predict()`:
+  `type = "response"` returns projections on the response scale, and for
+  delta models `est` combines both components by default. The `est` matrix
+  can be passed directly to `get_index_sims()`.
+
+* `predict(nsim = ...)`, `project()`, and simulation-based residuals use
+  less memory and are slightly faster for large models. `project()` also
+  shows progress for slow parameter draws.
 
 * Add `check_laplace()` to test whether the Laplace approximation is
   accurate for a fitted model. It runs the simulation check of
