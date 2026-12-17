@@ -7,14 +7,14 @@
   models: the observations it swaps in for simulated ones never reached the
   likelihood.
 
-* Fix `predict()` and `emmeans()` with `s()` smoothers silently disagreeing
-  with the fitted model. Prediction reran `mgcv::smooth2random()`, whose
-  eigen-decomposition of the penalty can flip the sign of (or rotate) basis
-  columns from floating-point noise, e.g., for a model fit on one machine and
-  predicted on another. The fitted reparameterization is now stored and
-  reused. Models fit with earlier versions still predict as before and warn,
-  suggesting a refit, only if their smoother matrices can't be reproduced.
-  #561
+* Fix `predict()` and `emmeans()` with `s()` smoothers on a saved model loaded
+  on a different computer or setup from the one it was fit on (e.g., fit on
+  Linux and predicted on macOS, or after updating R, BLAS, or mgcv). In that
+  case, predictions could silently differ from the fitted model. Fitting and
+  predicting in the same setup was not affected. Prediction now reuses the
+  smoother reparameterization stored at fit time instead of recomputing it.
+  Models fit with earlier versions warn only if their smoother matrices can't
+  be reproduced on the current setup; refit those models. #561
 
 * Fix `predict()` erroring with data-dependent terms such as `poly()` or
   `scale()` when `newdata` had too few distinct values (e.g., one row). The
