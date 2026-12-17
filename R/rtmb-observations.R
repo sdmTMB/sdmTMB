@@ -28,8 +28,8 @@ rtmb_logit_inverse_link <- function(eta, link) {
 # Response mean of one component, as used for combined projections. The
 # truncated negative binomials report the mean of the truncated distribution
 # and ordered beta includes its point masses at 0 and 1.
-rtmb_component_mean <- function(eta, family, m, theta) {
-  mu <- rtmb_inverse_link(eta, family$link[[m]])
+rtmb_component_mean <- function(eta, family, m, theta,
+                                mu = rtmb_inverse_link(eta, family$link[[m]])) {
   spec <- rtmb_obs_family(family$family[[m]])
   if (!is.null(spec$log_nzprob)) {
     mu <- mu / exp(spec$log_nzprob(mu, theta$phi[[family$phi]]))

@@ -114,28 +114,37 @@ rtmb_threshold <- function(x, threshold, type, m) {
 rtmb_combined_projection <- function(projected, theta, prepared) {
   "[<-" <- RTMB::ADoverload("[<-")
   rows <- prepared$proj
+  pop_pred <- prepared$pop_pred
   n <- nrow(projected$eta)
   fe <- eta <- response <- rep(0, n)
-  response_eta <- if (prepared$pop_pred) projected$fe else projected$eta
   for (f in unique(rows$family_id)) {
     family <- prepared$families[[f]]
     i <- which(rows$family_id == f)
-    link <- function(x1, x2) {
-      switch(family$combine,
-        single = x1,
-        delta = rtmb_link(
-          rtmb_inverse_link(x1, family$link[[1L]]) *
-            rtmb_inverse_link(x2, family$link[[2L]]),
-          family$link[[2L]]),
-        poisson_link = x1 + x2)
+    # Delta component means, computed once per predictor and shared by its
+    # combined link-scale prediction and the combined response.
+    means <- function(x) {
+      if (family$combine == "delta") {
+        list(rtmb_inverse_link(x[i, 1L], family$link[[1L]]),
+          rtmb_inverse_link(x[i, 2L], family$link[[2L]]))
+      }
     }
-    fe[i] <- link(projected$fe[i, 1L], projected$fe[i, 2L])
-    eta[i] <- link(projected$eta[i, 1L], projected$eta[i, 2L])
+    link <- function(x, mu) {
+      switch(family$combine,
+        single = x[i, 1L],
+        delta = rtmb_link(mu[[1L]] * mu[[2L]], family$link[[2L]]),
+        poisson_link = x[i, 1L] + x[i, 2L])
+    }
+    mu_fe <- means(projected$fe)
+    mu_eta <- means(projected$eta)
+    fe[i] <- link(projected$fe, mu_fe)
+    eta[i] <- link(projected$eta, mu_eta)
+    x <- if (pop_pred) projected$fe else projected$eta
+    mu <- if (pop_pred) mu_fe else mu_eta
     response[i] <- switch(family$combine,
-      single = rtmb_component_mean(response_eta[i, 1L], family, 1L, theta),
-      delta = rtmb_component_mean(response_eta[i, 1L], family, 1L, theta) *
-        rtmb_component_mean(response_eta[i, 2L], family, 2L, theta),
-      poisson_link = exp(response_eta[i, 1L] + response_eta[i, 2L]))
+      single = rtmb_component_mean(x[i, 1L], family, 1L, theta),
+      delta = rtmb_component_mean(x[i, 1L], family, 1L, theta, mu[[1L]]) *
+        rtmb_component_mean(x[i, 2L], family, 2L, theta, mu[[2L]]),
+      poisson_link = exp(x[i, 1L] + x[i, 2L]))
   }
   list(fe = fe, eta = eta, response = response)
 }
