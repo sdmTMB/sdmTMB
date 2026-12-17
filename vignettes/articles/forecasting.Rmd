@@ -202,8 +202,10 @@ set.seed(1)
 out <- project(fit, newdata = proj_grid, nsim = 20)
 ```
 
-`out` is a list with elements `est` and `epsilon_st`, each a matrix with one row per row of `proj_grid` and one column per draw (here, 20).
-The first (`est`) contains the predictions and the second (`epsilon_st`) contains the spatiotemporal random effects, both in link (here, log) space.
+`out` is a list with the element `est`, a matrix of predictions in link (here, log) space with one row per row of `proj_grid` and one column per draw (here, 20).
+Use `type = "response"` for predictions on the response scale.
+Add `elements = c("est", "epsilon_st")` to also return the spatiotemporal random effects; for delta models, `"est1"` and `"est2"` return each component.
+Each element is a large matrix, so returning only what you need saves memory.
 These can be summarized and visualized in several ways to show trends in both the mean and uncertainty intervals (e.g., quantiles across draws).
 
 For example, here is the mean of the projections:

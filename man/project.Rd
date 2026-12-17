@@ -17,7 +17,7 @@ project(
   return_tmb_report = FALSE,
   type = c("link", "response"),
   model = NA,
-  components = TRUE,
+  elements = "est",
   ...
 )
 }
@@ -70,22 +70,21 @@ scale.}
 both components, \code{1} gives the first (binary) component, and \code{2} the second
 (positive) component, as in \code{\link[=predict.sdmTMB]{predict.sdmTMB()}}. Ignored for other models.}
 
-\item{components}{Logical. For delta models, also return each component as
-\code{est1} and \code{est2}? Set to \code{FALSE} to return only \code{est} (and the
-spatiotemporal fields), which saves memory for large \code{newdata} or \code{nsim}.
-Ignored for other models.}
+\item{elements}{Which projections to return, as a character vector: \code{"est"}
+(default), and, for delta models, \code{"est1"} and \code{"est2"} for each component.
+Add \code{"epsilon_st"} for the spatiotemporal random fields. Each is a matrix
+with one row per row of \code{newdata} and \code{nsim} columns, so returning only
+what you need saves memory.}
 
 \item{...}{Passed to \code{\link[=predict.sdmTMB]{predict.sdmTMB()}}.}
 }
 \value{
-Default: a list with elements \code{est} and \code{epsilon_st} (if spatiotemporal
-effects are present). Each list element includes a matrix with rows
-corresponding to rows in \code{newdata} and \code{nsim} columns. For delta models, the
-list also includes \code{est1} and \code{est2} for the 1st and 2nd components (unless
-\code{components = FALSE}), and the spatiotemporal fields are \code{epsilon_st1} and
-\code{epsilon_st2}. \code{est}, \code{est1},
-and \code{est2} are on the scale set by \code{type}, and \code{est} is for the component
-set by \code{model}; the spatiotemporal fields are on the link scale. Like the
+Default: a list with the projections set by \code{elements}, each a matrix with
+rows corresponding to rows in \code{newdata} and \code{nsim} columns: \code{est}, and, if
+requested, \code{est1} and \code{est2} (delta models) and \code{epsilon_st} (or
+\code{epsilon_st1} and \code{epsilon_st2} for delta models). \code{est}, \code{est1}, and \code{est2}
+are on the scale set by \code{type}, and \code{est} is for the component set by
+\code{model}; the spatiotemporal fields are on the link scale. Like the
 draws from \code{\link[=predict.sdmTMB]{predict.sdmTMB()}} with \code{nsim}, \code{est} has the time values as row
 names and \code{time} and \code{link} attributes, so it can be passed to
 \code{\link[=get_index_sims]{get_index_sims()}} (with \code{type = "link"} for its default log-link
@@ -153,8 +152,11 @@ fit2 <- sdmTMB(
 # you will likely want many more (> 200) in practice so the result
 # is relatively stable
 
+# by default, only `est` is returned; here we also want the
+# spatiotemporal random fields:
 set.seed(1)
-out <- project(fit2, newdata = proj_grid, nsim = 20)
+out <- project(fit2, newdata = proj_grid, nsim = 20,
+  elements = c("est", "epsilon_st"))
 names(out)
 est_mean <- apply(out$est, 1, mean) # summarize however you'd like
 est_se <- apply(out$est, 1, sd)

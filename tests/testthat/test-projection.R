@@ -362,7 +362,7 @@ test_that("project() works with delta models", {
   set.seed(1)
   out <- project(
     fit2, newdata = proj_grid, nsim = 25, sample_fe = FALSE,
-    sample_historical_re = FALSE
+    sample_historical_re = FALSE, elements = c("est", "est1", "est2", "epsilon_st")
   )
   none <- out
   expect_identical(names(out), c("est", "est1", "est2", "epsilon_st1", "epsilon_st2"))
@@ -413,12 +413,12 @@ test_that("project() works with delta models", {
 
   # test the types of uncertainty
   set.seed(1)
-  both <- project(fit2, newdata = proj_grid, nsim = 20)
+  both <- project(fit2, newdata = proj_grid, nsim = 20, elements = "est1")
   set.seed(1)
   suppressWarnings({
     random <- project(
       fit2, newdata = proj_grid, nsim = 20,
-      sample_fe = FALSE, sample_historical_re = TRUE
+      sample_fe = FALSE, sample_historical_re = TRUE, elements = "est1"
     )
   })
 
@@ -452,7 +452,7 @@ test_that("project() type and model match predict()", {
   )
   for (type in c("link", "response")) {
     p <- predict(fit, nd, type = type)
-    out <- proj(fit, type = type)
+    out <- proj(fit, type = type, elements = c("est", "est1", "est2", "epsilon_st"))
     expect_identical(names(out), c("est", "est1", "est2", "epsilon_st1", "epsilon_st2"))
     expect_equal(out$est[historical, 1], p$est, ignore_attr = TRUE)
     expect_equal(out$est1[historical, 1], p$est1, ignore_attr = TRUE)
@@ -463,10 +463,13 @@ test_that("project() type and model match predict()", {
     # epsilon fields stay on the link scale:
     expect_equal(out$epsilon_st1[historical, 1], p$epsilon_st1)
   }
-  lean <- proj(fit, type = "response", components = FALSE)
-  expect_identical(names(lean), c("est", "epsilon_st1", "epsilon_st2"))
+  # by default only `est`, computing only the combined projection it uses:
+  lean <- proj(fit, type = "response")
+  expect_identical(names(lean), "est")
   expect_equal(lean$est[historical, ], out$est[historical, ])
-  expect_error(proj(fit, components = NA), "components")
+  expect_identical(names(proj(fit, elements = "est2")), "est2")
+  expect_error(proj(fit, elements = "eta"), "elements")
+  expect_error(proj(fit, elements = character()), "elements")
   expect_identical(attr(out$est, "link"), "response")
   expect_identical(attr(proj(fit)$est, "link"), "log")
   expect_identical(attr(out$est, "time"), "year")
@@ -479,8 +482,9 @@ test_that("project() type and model match predict()", {
     spatial = "off", time = "year", spatiotemporal = "iid",
     family = lognormal(), control = sdmTMBcontrol(newton_loops = 0)
   )
-  out1 <- proj(fit1, type = "response")
+  out1 <- proj(fit1, type = "response", elements = c("est", "epsilon_st"))
   expect_identical(names(out1), c("est", "epsilon_st"))
+  expect_error(proj(fit1, elements = "est1"), "delta")
   expect_equal(out1$est[historical, 1], predict(fit1, nd, type = "response")$est,
     ignore_attr = TRUE)
 
@@ -493,6 +497,7 @@ test_that("project() type and model match predict()", {
   expect_error(proj(fit, model = 3), "model")
   expect_error(proj(fit, type = "response", sims_var = "proj_eta"), "default output")
   expect_error(proj(fit, model = 1, return_tmb_report = TRUE), "default output")
+  expect_error(proj(fit, elements = "est1", sims_var = "proj_eta"), "default output")
 })
 
 test_that("project() pads delta spatiotemporal fields by active component", {
@@ -519,7 +524,7 @@ test_that("project() pads delta spatiotemporal fields by active component", {
     )
     out <- project(
       fit, grid, nsim = 1, sample_fe = FALSE,
-      sample_historical_re = FALSE, silent = TRUE
+      sample_historical_re = FALSE, silent = TRUE, elements = c("est1", "est2")
     )
     fitted <- predict(fit, grid[historical, , drop = FALSE])
     expect_equal(out$est1[historical, 1], fitted$est1)
@@ -563,7 +568,7 @@ test_that("project() works with non-delta models", {
   set.seed(1)
   out <- project(
     fit2, newdata = proj_grid, nsim = 25, sample_fe = FALSE,
-    sample_historical_re = FALSE
+    sample_historical_re = FALSE, elements = c("est", "epsilon_st")
   )
   expect_identical(names(out), c("est", "epsilon_st"))
 
@@ -740,7 +745,7 @@ test_that("project() works/fails as expected in some less obvious situations", {
   expect_message(
     out <- project(
       fit, newdata = proj_grid, nsim = 2, sample_fe = FALSE,
-      sample_historical_re = FALSE
+      sample_historical_re = FALSE, elements = "est1"
     ),
     "structures"
   )
@@ -797,6 +802,7 @@ test_that("project() works/fails as expected in some less obvious situations", {
   i2 <- proj_grid2$year %in% c(2023, 2025)
   expect_equal(out$est[i,], out2$est[i2,])
 
+  expect_error(project(fit, proj_grid, elements = "epsilon_st"), "spatiotemporal")
   expect_error(project(fit, proj_grid, nsim = 1.5), "whole number")
   expect_error(project(fit, proj_grid, nsim = Inf), "finite")
   expect_error(project(fit, proj_grid, nsim = .Machine$integer.max + 1), "integer.max")

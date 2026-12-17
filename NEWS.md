@@ -1,13 +1,19 @@
 # sdmTMB (development version)
 
-* Add `type` and `model` arguments to `project()`, as in `predict()`.
-  `type = "response"` returns projections of the expected value of the
-  response. For delta models, `est` now combines both components by default
-  (`model = NA`), alongside `est1` and `est2`; set `components = FALSE` to
-  return only `est` and save memory. The `est` matrix now has the
-  attributes of `predict(nsim = ...)` draws, so it can be passed to
-  `get_index_sims()`. Previously, `type` passed to `project()` was silently
-  ignored.
+* Add `type`, `model`, and `elements` arguments to `project()`. `type` and
+  `model` work as in `predict()`: `type = "response"` returns projections of
+  the expected value of the response, and for delta models `est` combines both
+  components by default (`model = NA`). `elements` sets which matrices to
+  return: by default, only `est`. **This is a breaking change**: the
+  spatiotemporal fields (`epsilon_st`) and, for delta models, the components
+  (`est1`, `est2`) are no longer returned unless requested, e.g., with
+  `elements = c("est", "epsilon_st")`. Each is a matrix with one row per row
+  of `newdata` and one column per draw, so this saves memory. `project()` also
+  skips computing combined delta-model predictions it doesn't need, and
+  `predict()` and `project()` no longer compute each delta component's mean
+  twice. The `est` matrix now has the attributes of `predict(nsim = ...)`
+  draws, so it can be passed to `get_index_sims()`. Previously, `type` passed
+  to `project()` was silently ignored.
 
 * Add `check_laplace()` to test whether the Laplace approximation is
   accurate for a fitted model. It runs the simulation check of
