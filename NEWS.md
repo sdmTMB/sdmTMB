@@ -4,7 +4,9 @@
   `predict(nsim = ...)`, `project()`, and simulation-based residuals) by
   making draws in chunks. `project()` also no longer allocates an unused
   matrix the size of its draws. Drawing is also slightly faster. Draws for a
-  given seed are unchanged up to floating-point rounding.
+  given seed are unchanged up to floating-point rounding. Unless
+  `silent = TRUE`, `project()` now shows a progress bar for slow parameter
+  draws and a message before factoring a large joint precision matrix.
 
 * Add `type`, `model`, and `elements` arguments to `project()`. `type` and
   `model` work as in `predict()`: `type = "response"` returns projections of

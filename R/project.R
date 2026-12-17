@@ -277,7 +277,8 @@ project <- function(
     sd_report = sd_report,
     nsim = nsim,
     sample_fe = sample_fe,
-    sample_historical_re = sample_historical_re
+    sample_historical_re = sample_historical_re,
+    progress = !silent
   )
 
   ## extend time keeping elements of sdmTMB object
@@ -487,10 +488,10 @@ project_historical_re_indices <- function(lp) {
   which(names(lp) %in% historical_re)
 }
 
-project_joint_draws <- function(mu, sd_report, nsim) {
+project_joint_draws <- function(mu, sd_report, nsim, progress = FALSE) {
   if (!length(mu)) return(matrix(numeric(), nrow = 0L, ncol = nsim))
   if ("jointPrecision" %in% names(sd_report)) {
-    return(rmvnorm_prec(mu, sd_report, nsim))
+    return(rmvnorm_prec(mu, sd_report, nsim, progress = progress))
   }
   draws <- mvtnorm::rmvnorm(n = nsim, mean = mu, sigma = sd_report$cov.fixed)
   draws <- t(draws)
@@ -498,7 +499,8 @@ project_joint_draws <- function(mu, sd_report, nsim) {
   draws
 }
 
-project_conditional_draws <- function(mu, sd_report, indices, nsim) {
+project_conditional_draws <- function(mu, sd_report, indices, nsim,
+                                      progress = FALSE) {
   if (!length(indices)) return(matrix(numeric(), nrow = 0L, ncol = nsim))
   if (!"jointPrecision" %in% names(sd_report)) {
     cli_abort("A joint precision matrix is required to sample historical random effects.")
@@ -507,16 +509,17 @@ project_conditional_draws <- function(mu, sd_report, indices, nsim) {
   rmvnorm_prec(
     mu = mu[indices],
     tmb_sd = list(jointPrecision = precision),
-    n_sims = nsim
+    n_sims = nsim,
+    progress = progress
   )
 }
 
 project_historical_draws <- function(
-    lpb, sd_report, nsim, sample_fe, sample_historical_re
+    lpb, sd_report, nsim, sample_fe, sample_historical_re, progress = FALSE
 ) {
   re_index <- project_historical_re_indices(lpb)
   if (sample_fe) {
-    lp <- project_joint_draws(lpb, sd_report, nsim)
+    lp <- project_joint_draws(lpb, sd_report, nsim, progress = progress)
     if (!sample_historical_re && length(re_index)) {
       lp[re_index, ] <- lpb[re_index]
     }
@@ -525,7 +528,8 @@ project_historical_draws <- function(
   lp <- lpb %o% rep(1, nsim)
   if (sample_historical_re && length(re_index)) {
     lp[re_index, ] <- project_conditional_draws(
-      mu = lpb, sd_report = sd_report, indices = re_index, nsim = nsim
+      mu = lpb, sd_report = sd_report, indices = re_index, nsim = nsim,
+      progress = progress
     )
   }
   lp

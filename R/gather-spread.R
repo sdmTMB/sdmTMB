@@ -164,19 +164,27 @@ draw_joint_pars <- function(object, sd_report, n_sims) {
   mu + as.matrix(L %*% z)
 }
 
-rmvnorm_prec <- function(mu, tmb_sd, n_sims) {
-  L <- Matrix::Cholesky(tmb_sd[["jointPrecision"]], super = TRUE)
-  rmvnorm_chol(mu, L, n_sims)
+# With `progress`, announce the factorization (one call with no progress to
+# report) when it is likely to take more than about a second.
+rmvnorm_prec <- function(mu, tmb_sd, n_sims, progress = FALSE) {
+  Q <- tmb_sd[["jointPrecision"]]
+  if (progress && nrow(Q) > 5e4) {
+    cli_inform("Factoring the joint precision matrix ({nrow(Q)} parameters)")
+  }
+  L <- Matrix::Cholesky(Q, super = TRUE)
+  rmvnorm_chol(mu, L, n_sims, progress = progress)
 }
 
 # Draws from N(mu, Q^-1) given a sparse Cholesky factor `L` of Q. The solves
 # make several dense copies of their right-hand side, so draws are made in
 # chunks into one matrix to keep peak memory down. The normals are taken in
 # the same order, so draws match drawing all at once to rounding.
-rmvnorm_chol <- function(mu, L, n_sims, chunk = NULL) {
+# With `progress`, show a progress bar (cli shows it only for slow draws).
+rmvnorm_chol <- function(mu, L, n_sims, chunk = NULL, progress = FALSE) {
   # Chunks of ~100 MB of normals bound memory; at least 25 draws per chunk,
   # since each chunk adds two passes over `L`.
   if (is.null(chunk)) chunk <- max(25L, floor(1.25e7 / max(length(mu), 1L)))
+  if (progress) cli::cli_progress_bar("Drawing parameters", total = n_sims)
   out <- NULL
   for (j in split(seq_len(n_sims), ceiling(seq_len(n_sims) / chunk))) {
     z <- matrix(stats::rnorm(length(mu) * length(j)), ncol = length(j))
@@ -187,6 +195,7 @@ rmvnorm_chol <- function(mu, L, n_sims, chunk = NULL) {
       rownames(out) <- rownames(z)
     }
     out[, j] <- mu + z
+    if (progress) cli::cli_progress_update(inc = length(j))
   }
   if (is.null(out)) out <- matrix(numeric(), length(mu), 0L)
   out
