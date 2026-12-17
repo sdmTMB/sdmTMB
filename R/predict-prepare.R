@@ -45,7 +45,7 @@ predict_prepare <- function(object, req, tmb_data, nonlocal_newdata) {
   # one set of smoothers (the union of all components' smoothers):
   sm <- parse_smoothers(object$smoothers$formula_no_bars, data = object$data,
     newdata = newdata, basis_prev = object$smoothers$basis_out,
-    re_prev = object$smoothers$re_out)
+    re_prev = smoother_re(object))
   proj_X_rw_ik <- predict_tv_matrix(object, newdata)
 
   n <- nrow(proj_X_ij[[1]])

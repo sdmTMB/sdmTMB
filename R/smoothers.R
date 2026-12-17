@@ -22,8 +22,8 @@ get_smooth_terms <- function(terms) {
 }
 
 # At prediction (`newdata` given), reuse the fit-time basis (`basis_prev`) and
-# reparameterization (`re_prev`): rerunning `mgcv::smooth2random()` can flip
-# basis columns (#561).
+# reparameterization (`re_prev`, from smoother_re()): rerunning
+# `mgcv::smooth2random()` can flip basis columns (#561).
 parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL,
                             basis_prev = NULL, re_prev = NULL) {
   terms <- all_terms(formula)
@@ -39,13 +39,6 @@ parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL,
   classes <- list()
   if (length(smooth_i) > 0) {
     has_smooths <- TRUE
-    if (!is.null(newdata) && is.null(re_prev)) {
-      cli_warn(c(
-        "This model was fit with an earlier sdmTMB version that didn't store the smoother reparameterization.",
-        "i" = "Predictions from its smoothers may not match the fitted model (see #561).",
-        "i" = "Refit the model with the installed sdmTMB version."
-      ))
-    }
     smterms <- terms[smooth_i]
     ns <- 0
     ns_Xf <- 0
@@ -73,10 +66,7 @@ parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL,
           rasm <- mgcv::smooth2random(basis[[i]][[j]], names(data), type = 2)
           re_out[[i]][[j]] <- trim_s2r(rasm)
         } else {
-          # `re_prev` is NULL for fits from before `re_out` was stored
-          re <- re_prev[[i]][[j]] %||%
-            mgcv::smooth2random(basis[[i]][[j]], names(data), type = 2)
-          rasm <- s2rPred(basis[[i]][[j]], re, newdata)
+          rasm <- s2rPred(basis[[i]][[j]], re_prev[[i]][[j]], newdata)
         }
         for (k in seq_along(rasm$rand)) { # elements > 1 with if s(x, y) or t2()
           ns <- ns + 1
@@ -101,6 +91,29 @@ parse_smoothers <- function(formula, data, knots = NULL, newdata = NULL,
     classes = classes, basis_out = basis_out, re_out = re_out,
     sm_dims = sm_dims, b_smooth_start = b_smooth_start,
     xf_dims = xf_dims, zs_basis = zs_basis, xf_term = xf_term)
+}
+
+# The fit-time smoother reparameterization for prediction. Fits from before it
+# was stored (`re_out`) recompute it and warn only if that doesn't reproduce
+# the fitted smoother matrices (e.g., a fit moved to another machine; #561).
+smoother_re <- function(object) {
+  sm <- object$smoothers
+  if (!is.null(sm$re_out) || !isTRUE(sm$has_smooths)) return(sm$re_out)
+  re <- lapply(sm$basis_out, function(b) lapply(b, function(x) {
+    trim_s2r(mgcv::smooth2random(x, names(object$data), type = 2))
+  }))
+  check <- parse_smoothers(sm$formula_no_bars, data = object$data,
+    newdata = object$data, basis_prev = sm$basis_out, re_prev = re)
+  same <- isTRUE(all.equal(check$Zs, object$tmb_data$Zs, check.attributes = FALSE)) &&
+    isTRUE(all.equal(check$Xs, object$tmb_data$Xs, check.attributes = FALSE))
+  if (!same) {
+    cli_warn(c(
+      "Predictions from this model's smoothers don't match the fitted model.",
+      "i" = "It was fit with an earlier sdmTMB version, probably on a different machine or with different R, BLAS, or mgcv versions.",
+      "i" = "Refit the model with the installed sdmTMB version."
+    ))
+  }
+  re
 }
 
 # Keep only what `s2rPred()` needs from `mgcv::smooth2random()` output: drop

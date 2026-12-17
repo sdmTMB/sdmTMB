@@ -12,8 +12,9 @@
   eigen-decomposition of the penalty can flip the sign of (or rotate) basis
   columns from floating-point noise, e.g., for a model fit on one machine and
   predicted on another. The fitted reparameterization is now stored and
-  reused. Models fit with earlier versions still predict as before, with a
-  warning suggesting a refit. #561
+  reused. Models fit with earlier versions still predict as before and warn,
+  suggesting a refit, only if their smoother matrices can't be reproduced.
+  #561
 
 * Fix `predict()` erroring with data-dependent terms such as `poly()` or
   `scale()` when `newdata` had too few distinct values (e.g., one row). The

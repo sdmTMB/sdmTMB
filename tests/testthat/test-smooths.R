@@ -562,9 +562,13 @@ test_that("predict() and emmeans() reuse the fitted smoother reparameterization"
     expect_equal(c(p1$est1, p1$est2), eta[1, ], tolerance = 1e-8)
     for (m in 1:2) expect_equal(emm(fit_p, m), emm_fit[[m]], tolerance = 1e-8)
   }
-  # fits from before `re_out` was stored recompute it, with a warning:
+  # fits from before `re_out` was stored recompute it, silently if that
+  # reproduces the fitted smoother matrices:
   fit_old <- fit
   fit_old$smoothers$re_out <- NULL
-  expect_warning(p <- predict(fit_old), "Refit")
+  expect_no_warning(p <- predict(fit_old))
   expect_equal(p$est1, eta[, 1], tolerance = 1e-8)
+  # and with a warning if it doesn't (as if fit on another machine):
+  fit_old$tmb_data$Zs[[1]][, 1] <- -fit_old$tmb_data$Zs[[1]][, 1]
+  expect_warning(predict(fit_old), "Refit")
 })

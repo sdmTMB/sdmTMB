@@ -170,7 +170,7 @@ emm_basis.sdmTMB <- function(object, trms, xlev, grid, ...) {
   sm <- object$smoothers
   if (isTRUE(sm$has_smooths) && any(sm$block_active[, model])) {
     sm_new <- parse_smoothers(sm$formula_no_bars, data = object$data,
-      newdata = grid, basis_prev = sm$basis_out, re_prev = sm$re_out)
+      newdata = grid, basis_prev = sm$basis_out, re_prev = smoother_re(object))
     cols <- sm$col_active[, model]
     blocks <- sm$block_active[, model]
     Z <- do.call(cbind, sm_new$Zs[blocks])
