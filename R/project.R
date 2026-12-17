@@ -38,6 +38,17 @@
 #'   lets you parse out whatever elements you want from the simulation including
 #'   grabbing multiple elements from one set of simulations. Prediction-path
 #'   elements retain their native `proj_*` names. See examples.
+#' @param type The scale of `est` (and `est1`, `est2`): `"link"` (default; the
+#'   linear predictor) or `"response"` (the expected value of the response), as
+#'   in [predict.sdmTMB()]. The spatiotemporal fields are always on the link
+#'   scale.
+#' @param model For delta models, what `est` refers to: `NA` (default) combines
+#'   both components, `1` gives the first (binary) component, and `2` the second
+#'   (positive) component, as in [predict.sdmTMB()]. Ignored for other models.
+#' @param components Logical. For delta models, also return each component as
+#'   `est1` and `est2`? Set to `FALSE` to return only `est` (and the
+#'   spatiotemporal fields), which saves memory for large `newdata` or `nsim`.
+#'   Ignored for other models.
 #' @param ... Passed to [predict.sdmTMB()].
 #'
 #' @references `project_model()` in the \pkg{VAST} package.
@@ -51,9 +62,15 @@
 #' Default: a list with elements `est` and `epsilon_st` (if spatiotemporal
 #' effects are present). Each list element includes a matrix with rows
 #' corresponding to rows in `newdata` and `nsim` columns. For delta models, the
-#' components are `est1`, `est2`, `epsilon_st`, and `epsilon_st2` for the 1st
-#' and 2nd linear predictors. In all cases, these returned values are in *link*
-#' space.
+#' list also includes `est1` and `est2` for the 1st and 2nd components (unless
+#' `components = FALSE`), and the spatiotemporal fields are `epsilon_st1` and
+#' `epsilon_st2`. `est`, `est1`,
+#' and `est2` are on the scale set by `type`, and `est` is for the component
+#' set by `model`; the spatiotemporal fields are on the link scale. Like the
+#' draws from [predict.sdmTMB()] with `nsim`, `est` has the time values as row
+#' names and `time` and `link` attributes, so it can be passed to
+#' [get_index_sims()] (with `type = "link"` for its default log-link
+#' functions).
 #'
 #' If `sims_var` is supplied, an array containing that report element, with the
 #' simulation dimension last. If `return_tmb_report = TRUE`, a list of
@@ -114,6 +131,12 @@
 #' est_mean <- apply(out$est, 1, mean) # summarize however you'd like
 #' est_se <- apply(out$est, 1, sd)
 #'
+#' # projected index of abundance from the draws:
+#' ind <- get_index_sims(out$est, area = rep(4, nrow(proj_grid)))
+#'
+#' # or draws of the expected value (here, catch weight per unit area swept):
+#' out_response <- project(fit2, newdata = proj_grid, nsim = 20, type = "response")
+#'
 #' # Keep parameter and historical-state uncertainty, while propagating future
 #' # dynamic effects at their conditional means:
 #' out_mean_future <- project(
@@ -158,6 +181,9 @@ project <- function(
     silent = FALSE,
     sims_var = NULL,
     return_tmb_report = FALSE,
+    type = c("link", "response"),
+    model = NA,
+    components = TRUE,
     ...) {
   assert_that(inherits(object, "sdmTMB"))
   assert_that(is.data.frame(newdata))
@@ -172,7 +198,7 @@ project <- function(
   future_re <- match.arg(future_re)
   for (x in c(
     "sample_fe", "sample_historical_re", "sample_future_re",
-    "return_tmb_report", "silent"
+    "return_tmb_report", "silent", "components"
   )) {
     value <- get(x)
     if (!is.logical(value) || length(value) != 1L || is.na(value)) {
@@ -183,6 +209,17 @@ project <- function(
       (!is.character(sims_var) || length(sims_var) != 1L ||
         is.na(sims_var) || !nzchar(sims_var))) {
     cli_abort("`sims_var` must be `NULL` or one non-empty character value.")
+  }
+  type <- match.arg(type)
+  if (length(model) != 1L || !(is.na(model) || model %in% c(1, 2))) {
+    cli_abort("`model` must be one of `NA`, `1`, or `2`.")
+  }
+  if ((!is.null(sims_var) || return_tmb_report) &&
+      (type != "link" || !is.na(model))) {
+    cli_abort(c(
+      "`type` and `model` only apply to the default output.",
+      "i" = "With `sims_var` or `return_tmb_report`, select report elements directly (e.g., `sims_var = \"proj_response_combined\"`)."
+    ))
   }
   ## Keep static random effects at their sampled historical values and simulate
   ## only future dynamic effects. `sample_future_re` can disable the latter.
@@ -212,6 +249,7 @@ project <- function(
   }
   time_extension <- project_time_extension(object$time_lu, newdata[[object$time]])
   nproj <- length(time_extension$time_from_data)
+  time_values <- newdata[[object$time]]
   newdata[[object$time]] <- time_extension$canonical_time
 
   if (all(object$spatiotemporal == "off") && is.null(object$time_varying)) {
@@ -281,7 +319,6 @@ project <- function(
     map$b_rw_t <- factor(rep(NA, length(as.numeric(pars$b_rw_t))))
   }
 
-  delta <- is_delta(object)
   n_active_st <- sum(object$spatiotemporal != "off")
   map$epsilon_st <- array(
     seq_len(length(pars$epsilon_st)),
@@ -308,23 +345,17 @@ project <- function(
 
   ## do simulations
   if (!silent) cli::cli_progress_bar("Simulating projections", total = nsim)
-  if (delta) {
-    element_names <- c("est1", "est2", "epsilon_st1", "epsilon_st2")
-    element_internal <- c(
-      "proj_eta", "proj_eta", "proj_epsilon_st_A_vec",
-      "proj_epsilon_st_A_vec"
-    )
-    linear_predictor <- c(1L, 2L, 1L, 2L)
-  } else {
-    element_names <- c("est", "epsilon_st")
-    element_internal <- c("proj_eta", "proj_epsilon_st_A_vec")
-    linear_predictor <- c(1L, 1L)
-  }
-  if (all("off" == object$spatiotemporal)) {
-    element_names <- element_names[element_internal == "proj_eta"]
-    linear_predictor <- linear_predictor[element_internal == "proj_eta"]
-    element_internal <- element_internal[element_internal == "proj_eta"]
-  }
+  ## `est` (and `est1`/`est2` for two-component models) follow `type` and
+  ## `model` as in predict(); spatiotemporal fields are always on the link scale.
+  n_m <- family_spec$n_m
+  req <- list(
+    family_spec = family_spec, has_two_components = n_m == 2L,
+    pop_pred = as.logical(p$pop_pred), model = if (n_m == 2L) model else NA,
+    components = components && n_m == 2L,
+    ln_phi = .object_par(object, "ln_phi"), psi = .object_par(object, "psi")
+  )
+  has_st <- any(object$spatiotemporal != "off")
+  epsilon_names <- if (n_m == 2L) c("epsilon_st1", "epsilon_st2") else "epsilon_st"
   ## By default, fill one column per simulation of each returned element
   ## rather than keeping the reports, which hold every projected predictor
   ## component and can be several times larger.
@@ -369,10 +400,15 @@ project <- function(
       if (i == 1L) check_project_sims_var(sim, sims_var)
       ret[[i]] <- sim[sims_var]
     } else {
-      for (j in seq_along(element_names)) {
-        value <- sim[[element_internal[j]]][, linear_predictor[j]]
-        if (i == 1L) out[[element_names[j]]] <- matrix(NA_real_, length(value), nsim)
-        out[[element_names[j]]][, i] <- value
+      values <- project_est(sim, req, p, type, object$tmb_obj, lp[, i])
+      if (has_st) {
+        values[epsilon_names] <- lapply(seq_len(n_m), function(m) {
+          sim$proj_epsilon_st_A_vec[, m]
+        })
+      }
+      for (nm in names(values)) {
+        if (i == 1L) out[[nm]] <- matrix(NA_real_, length(values[[nm]]), nsim)
+        out[[nm]][, i] <- values[[nm]]
       }
     }
   }
@@ -382,6 +418,34 @@ project <- function(
   }
   if (!is.null(sims_var)) {
     return(extract_project_sims(ret, sims_var))
+  }
+  ## Match predict(nsim = ...) so get_index_sims() can use `est` directly.
+  rownames(out$est) <- time_values
+  attr(out$est, "time") <- object$time
+  attr(out$est, "link") <- if (type == "response") {
+    "response"
+  } else {
+    .family_spec_prediction_link_name(
+      family_spec = family_spec,
+      row_family_id = p$proj_family_id + 1L,
+      model = req$model
+    )
+  }
+  out
+}
+
+# `est` (and `est1`, `est2` if `req$components`) from one simulation
+# report `sim`, as in predict(). Response-scale means also depend on `ln_phi`
+# and `psi`, taken from the parameter draw `par` (fitted layout).
+project_est <- function(sim, req, tmb_data, type, tmb_obj, par) {
+  if (type == "response") {
+    pars <- tmb_obj$env$parList(par = par)
+    nm <- intersect(c("ln_phi", "psi"), names(pars))
+    req[nm] <- pars[nm]
+  }
+  out <- list(est = predict_est(sim, req, tmb_data, scale = type, model = req$model))
+  if (req$components) {
+    out <- c(out, predict_components(sim, req, tmb_data, type)[c("est1", "est2")])
   }
   out
 }

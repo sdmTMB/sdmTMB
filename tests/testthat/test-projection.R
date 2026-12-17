@@ -365,7 +365,7 @@ test_that("project() works with delta models", {
     sample_historical_re = FALSE
   )
   none <- out
-  expect_identical(names(out), c("est1", "est2", "epsilon_st1", "epsilon_st2"))
+  expect_identical(names(out), c("est", "est1", "est2", "epsilon_st1", "epsilon_st2"))
 
   proj_grid$est_mean1 <- apply(out$est1, 1, mean)
   proj_grid$est_mean2 <- apply(out$est2, 1, mean)
@@ -428,6 +428,71 @@ test_that("project() works with delta models", {
   # expect_gt(sd_both, sd_random) # !!?
   expect_gt(sd_both, sd_none)
   expect_gt(sd_random, sd_none)
+})
+
+test_that("project() type and model match predict()", {
+  skip_on_cran()
+
+  mesh <- make_mesh(pcod_2011, c("X", "Y"), cutoff = 20)
+  historical_years <- sort(unique(pcod_2011$year))
+  grid <- replicate_df(
+    pcod_2011[seq(1, nrow(pcod_2011), by = 50), , drop = FALSE],
+    "year", c(historical_years, max(historical_years) + 2)
+  )
+  historical <- grid$year %in% historical_years
+  nd <- grid[historical, , drop = FALSE]
+  fixed <- list(nsim = 1, sample_fe = FALSE, sample_historical_re = FALSE,
+    silent = TRUE)
+  proj <- function(fit, ...) do.call(project, c(list(fit, grid), fixed, list(...)))
+
+  fit <- sdmTMB(
+    density ~ 1, data = pcod_2011, mesh = mesh, spatial = "off",
+    time = "year", spatiotemporal = "iid", family = delta_lognormal(),
+    control = sdmTMBcontrol(newton_loops = 0)
+  )
+  for (type in c("link", "response")) {
+    p <- predict(fit, nd, type = type)
+    out <- proj(fit, type = type)
+    expect_identical(names(out), c("est", "est1", "est2", "epsilon_st1", "epsilon_st2"))
+    expect_equal(out$est[historical, 1], p$est, ignore_attr = TRUE)
+    expect_equal(out$est1[historical, 1], p$est1, ignore_attr = TRUE)
+    expect_equal(out$est2[historical, 1], p$est2, ignore_attr = TRUE)
+    out2 <- proj(fit, type = type, model = 2)
+    expect_equal(out2$est[historical, 1], predict(fit, nd, type = type, model = 2)$est,
+      ignore_attr = TRUE)
+    # epsilon fields stay on the link scale:
+    expect_equal(out$epsilon_st1[historical, 1], p$epsilon_st1)
+  }
+  lean <- proj(fit, type = "response", components = FALSE)
+  expect_identical(names(lean), c("est", "epsilon_st1", "epsilon_st2"))
+  expect_equal(lean$est[historical, ], out$est[historical, ])
+  expect_error(proj(fit, components = NA), "components")
+  expect_identical(attr(out$est, "link"), "response")
+  expect_identical(attr(proj(fit)$est, "link"), "log")
+  expect_identical(attr(out$est, "time"), "year")
+  expect_identical(rownames(out$est), as.character(grid$year))
+
+  # one-component model; lognormal response means also depend on phi:
+  pos <- subset(pcod_2011, density > 0)
+  fit1 <- sdmTMB(
+    density ~ 1, data = pos, mesh = make_mesh(pos, c("X", "Y"), cutoff = 20),
+    spatial = "off", time = "year", spatiotemporal = "iid",
+    family = lognormal(), control = sdmTMBcontrol(newton_loops = 0)
+  )
+  out1 <- proj(fit1, type = "response")
+  expect_identical(names(out1), c("est", "epsilon_st"))
+  expect_equal(out1$est[historical, 1], predict(fit1, nd, type = "response")$est,
+    ignore_attr = TRUE)
+
+  # draws feed get_index_sims():
+  set.seed(1)
+  draws <- project(fit1, grid, nsim = 3, silent = TRUE)
+  ind <- suppressMessages(get_index_sims(draws$est))
+  expect_identical(ind$year, sort(unique(grid$year)))
+
+  expect_error(proj(fit, model = 3), "model")
+  expect_error(proj(fit, type = "response", sims_var = "proj_eta"), "default output")
+  expect_error(proj(fit, model = 1, return_tmb_report = TRUE), "default output")
 })
 
 test_that("project() pads delta spatiotemporal fields by active component", {

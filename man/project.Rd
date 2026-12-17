@@ -15,6 +15,9 @@ project(
   silent = FALSE,
   sims_var = NULL,
   return_tmb_report = FALSE,
+  type = c("link", "response"),
+  model = NA,
+  components = TRUE,
   ...
 )
 }
@@ -58,15 +61,35 @@ lets you parse out whatever elements you want from the simulation including
 grabbing multiple elements from one set of simulations. Prediction-path
 elements retain their native \verb{proj_*} names. See examples.}
 
+\item{type}{The scale of \code{est} (and \code{est1}, \code{est2}): \code{"link"} (default; the
+linear predictor) or \code{"response"} (the expected value of the response), as
+in \code{\link[=predict.sdmTMB]{predict.sdmTMB()}}. The spatiotemporal fields are always on the link
+scale.}
+
+\item{model}{For delta models, what \code{est} refers to: \code{NA} (default) combines
+both components, \code{1} gives the first (binary) component, and \code{2} the second
+(positive) component, as in \code{\link[=predict.sdmTMB]{predict.sdmTMB()}}. Ignored for other models.}
+
+\item{components}{Logical. For delta models, also return each component as
+\code{est1} and \code{est2}? Set to \code{FALSE} to return only \code{est} (and the
+spatiotemporal fields), which saves memory for large \code{newdata} or \code{nsim}.
+Ignored for other models.}
+
 \item{...}{Passed to \code{\link[=predict.sdmTMB]{predict.sdmTMB()}}.}
 }
 \value{
 Default: a list with elements \code{est} and \code{epsilon_st} (if spatiotemporal
 effects are present). Each list element includes a matrix with rows
 corresponding to rows in \code{newdata} and \code{nsim} columns. For delta models, the
-components are \code{est1}, \code{est2}, \code{epsilon_st}, and \code{epsilon_st2} for the 1st
-and 2nd linear predictors. In all cases, these returned values are in \emph{link}
-space.
+list also includes \code{est1} and \code{est2} for the 1st and 2nd components (unless
+\code{components = FALSE}), and the spatiotemporal fields are \code{epsilon_st1} and
+\code{epsilon_st2}. \code{est}, \code{est1},
+and \code{est2} are on the scale set by \code{type}, and \code{est} is for the component
+set by \code{model}; the spatiotemporal fields are on the link scale. Like the
+draws from \code{\link[=predict.sdmTMB]{predict.sdmTMB()}} with \code{nsim}, \code{est} has the time values as row
+names and \code{time} and \code{link} attributes, so it can be passed to
+\code{\link[=get_index_sims]{get_index_sims()}} (with \code{type = "link"} for its default log-link
+functions).
 
 If \code{sims_var} is supplied, an array containing that report element, with the
 simulation dimension last. If \code{return_tmb_report = TRUE}, a list of
@@ -135,6 +158,12 @@ out <- project(fit2, newdata = proj_grid, nsim = 20)
 names(out)
 est_mean <- apply(out$est, 1, mean) # summarize however you'd like
 est_se <- apply(out$est, 1, sd)
+
+# projected index of abundance from the draws:
+ind <- get_index_sims(out$est, area = rep(4, nrow(proj_grid)))
+
+# or draws of the expected value (here, catch weight per unit area swept):
+out_response <- project(fit2, newdata = proj_grid, nsim = 20, type = "response")
 
 # Keep parameter and historical-state uncertainty, while propagating future
 # dynamic effects at their conditional means:

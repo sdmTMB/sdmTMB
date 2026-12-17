@@ -1,5 +1,14 @@
 # sdmTMB (development version)
 
+* Add `type` and `model` arguments to `project()`, as in `predict()`.
+  `type = "response"` returns projections of the expected value of the
+  response. For delta models, `est` now combines both components by default
+  (`model = NA`), alongside `est1` and `est2`; set `components = FALSE` to
+  return only `est` and save memory. The `est` matrix now has the
+  attributes of `predict(nsim = ...)` draws, so it can be passed to
+  `get_index_sims()`. Previously, `type` passed to `project()` was silently
+  ignored.
+
 * Add `check_laplace()` to test whether the Laplace approximation is
   accurate for a fitted model. It runs the simulation check of
   `RTMB::checkConsistency()`, simulating new random effects and observations
