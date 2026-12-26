@@ -17,6 +17,12 @@
 #' return `FALSE`. This is to facilitate using `sanity()` on models with [try()]
 #' or [tryCatch()]. See the examples section.
 #'
+#' If [stats::nlminb()] stopped at its iteration or evaluation limit, `nlminb_ok`
+#' is `FALSE`, but `all_ok` is still `TRUE` if all other checks pass. The Newton
+#' updates that follow [stats::nlminb()] (`newton_loops` in [sdmTMBcontrol()])
+#' can finish the optimization, but don't change the convergence code. Use
+#' `all_ok` rather than `all(unlist(x))` to allow for this.
+#'
 #' @examples
 #' fit <- sdmTMB(
 #'   present ~ s(depth),
@@ -57,11 +63,16 @@ sanity <- function(object, big_sd_log10 = 2, gradient_thresh = 0.001, silent = F
 
   simplify_msg <- "Try simplifying the model, adjusting the mesh, or adding priors"
 
+  # nlminb() reports this before any Newton updates, which can finish the job,
+  # so whether it matters for `all_ok` depends on the other checks
+  hit_nlminb_limit <- !identical(object$model$convergence, 0L) &&
+    isTRUE(grepl("limit reached without convergence", object$model$message))
+
   if (identical(object$model$convergence, 0L)) {
     msg <- "Non-linear minimizer suggests successful convergence"
     if (!silent) cli::cli_alert_success(msg)
     nlminb_ok <- TRUE
-  } else {
+  } else if (!hit_nlminb_limit) {
     msg <- "Non-linear minimizer did not converge: do not trust this model!"
     if (!silent) cli::cli_alert_danger(msg)
     if (!silent) cli::cli_alert_info(simplify_msg)
@@ -312,11 +323,27 @@ sanity <- function(object, big_sd_log10 = 2, gradient_thresh = 0.001, silent = F
     breakpt_ok <- FALSE
   }
 
+  others_ok <- hessian_ok && eigen_values_ok && gradients_ok &&
+    se_magnitude_ok && se_na_ok && sigmas_ok && range_ok && breakpt_ok
+
+  if (hit_nlminb_limit) {
+    if (!silent) {
+      if (others_ok) {
+        cli::cli_alert_warning("Non-linear minimizer reached its iteration or evaluation limit, but all other checks pass")
+        cli::cli_alert_info("To confirm, see ?run_extra_optimization() or increase `iter.max` and `eval.max` in `sdmTMBcontrol()`", wrap = TRUE)
+      } else {
+        cli::cli_alert_danger("Non-linear minimizer did not converge: do not trust this model!")
+        cli::cli_alert_info("It reached its iteration or evaluation limit: see ?run_extra_optimization() or increase `iter.max` and `eval.max` in `sdmTMBcontrol()`", wrap = TRUE)
+      }
+      cat("\n")
+    }
+  }
+
   ret <- named_list(
     hessian_ok, eigen_values_ok, nlminb_ok, range_ok,
     gradients_ok, se_magnitude_ok, se_na_ok, sigmas_ok, breakpt_ok
   )
-  all_ok <- all(unlist(ret))
+  all_ok <- others_ok && (nlminb_ok || hit_nlminb_limit)
   ret <- c(ret, all_ok = all_ok)
   invisible(ret)
 }

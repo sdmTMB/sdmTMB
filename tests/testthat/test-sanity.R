@@ -51,6 +51,41 @@ test_that("sanity() runs", {
   expect_false(sanity(x))
 })
 
+test_that("sanity() allows an nlminb limit in all_ok only if all other checks pass", {
+  skip_on_cran()
+  # stops shortly before converging (~35 iterations)
+  fit_limited <- function(newton_loops) {
+    sdmTMB(density ~ 1, data = pcod_2011, mesh = pcod_mesh_2011, family = tweedie(),
+      control = sdmTMBcontrol(iter.max = 31, newton_loops = newton_loops))
+  }
+  expect_false(sanity(fit_limited(0), silent = TRUE)$all_ok)
+
+  fit <- fit_limited(2)
+  expect_identical(fit$model$convergence, 1L)
+  expect_match(fit$model$message, "iteration limit")
+  expect_message(s <- sanity(fit), regexp = "all other checks pass")
+  expect_false(s$nlminb_ok)
+  expect_true(s$all_ok)
+
+  bad <- fit
+  bad$gradients[1] <- 0.9
+  expect_message(s <- sanity(bad), regexp = "did not converge")
+  expect_false(s$nlminb_ok)
+  expect_false(s$all_ok)
+
+  bad <- fit
+  bad$pos_def_hessian <- FALSE
+  expect_false(sanity(bad, silent = TRUE)$all_ok)
+
+  fit$model$message <- "function evaluation limit reached without convergence (9)"
+  expect_true(sanity(fit, silent = TRUE)$all_ok)
+
+  fit$model$message <- "false convergence (8)"
+  expect_message(s <- sanity(fit), regexp = "did not converge")
+  expect_false(s$nlminb_ok)
+  expect_false(s$all_ok)
+})
+
 test_that("sanity() mentions a range too small for the mesh without failing", {
   skip_on_cran()
   mesh <- make_mesh(pcod, c("X", "Y"), cutoff = 20)

@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* `sanity()` now returns `all_ok = TRUE` if `nlminb()` reached its iteration or
+  evaluation limit but all other checks pass, since the Newton updates that
+  follow can finish the optimization without changing the convergence code.
+  `nlminb_ok` is still `FALSE` in this case, so use `all_ok` rather than
+  `all(unlist(sanity(fit)))` to allow for it.
+
 * Add `check_laplace()` to test whether the Laplace approximation is
   accurate for a fitted model. It runs the simulation check of
   `RTMB::checkConsistency()`, simulating new random effects and observations

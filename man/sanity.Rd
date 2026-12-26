@@ -29,6 +29,12 @@ Sanity check of an sdmTMB model
 If \code{object} is \code{NA}, \code{NULL}, or of class \code{"try-error"}, \code{sanity()} will
 return \code{FALSE}. This is to facilitate using \code{sanity()} on models with \code{\link[=try]{try()}}
 or \code{\link[=tryCatch]{tryCatch()}}. See the examples section.
+
+If \code{\link[stats:nlminb]{stats::nlminb()}} stopped at its iteration or evaluation limit, \code{nlminb_ok}
+is \code{FALSE}, but \code{all_ok} is still \code{TRUE} if all other checks pass. The Newton
+updates that follow \code{\link[stats:nlminb]{stats::nlminb()}} (\code{newton_loops} in \code{\link[=sdmTMBcontrol]{sdmTMBcontrol()}})
+can finish the optimization, but don't change the convergence code. Use
+\code{all_ok} rather than \code{all(unlist(x))} to allow for this.
 }
 \examples{
 fit <- sdmTMB(
