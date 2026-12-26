@@ -285,12 +285,13 @@ sanity <- function(object, big_sd_log10 = 2, gradient_thresh = 0.001, silent = F
       }
       if (isTRUE(min(ranges) < 0.5 * stats::median(mesh_edge_lengths(object$spde)))) {
         msg <- "A `range` parameter is small relative to the mesh (< 0.5 the median triangle edge length near the data)"
+        # advice about the mesh, not a sign of non-convergence, so `range_ok`
+        # stays as is
         if (!silent) {
-          cli::cli_alert_danger(msg)
+          cli::cli_alert_warning(msg)
           cli::cli_alert_info("The mesh can't resolve a field this fine: try a finer mesh and check whether the estimates change", wrap = TRUE)
           cat("\n")
         }
-        range_ok <- FALSE
       }
     }
   }

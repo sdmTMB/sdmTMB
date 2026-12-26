@@ -51,7 +51,7 @@ test_that("sanity() runs", {
   expect_false(sanity(x))
 })
 
-test_that("sanity() flags a range too small for the mesh", {
+test_that("sanity() mentions a range too small for the mesh without failing", {
   skip_on_cran()
   mesh <- make_mesh(pcod, c("X", "Y"), cutoff = 20)
   fit <- sdmTMB(density ~ 0 + as.factor(year), data = pcod, mesh = mesh,
@@ -59,8 +59,7 @@ test_that("sanity() flags a range too small for the mesh", {
   r <- tidy(fit, "ran_pars")
   expect_lt(r$estimate[r$term == "range"][1], 0.5 * stats::median(mesh_edge_lengths(mesh)))
   expect_message(s <- sanity(fit), regexp = "small relative to the mesh")
-  expect_false(s$range_ok)
-  expect_false(s$all_ok)
+  expect_true(s$range_ok)
 
   fit <- sdmTMB(density ~ 1, data = pcod_2011, mesh = pcod_mesh_2011,
     family = tweedie())

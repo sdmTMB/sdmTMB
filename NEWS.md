@@ -124,11 +124,12 @@
 * `make_mesh()` now checks `xy_cols` up front and warns about large negative
   coordinates as well as large positive ones.
 
-* `sanity()` now sets `range_ok = FALSE` if a range is less than half the median
+* `sanity()` now prints a message if a range is less than half the median
   triangle edge length near the data, since the mesh can't resolve such a field.
-  The existing check for overly large ranges now also applies to `range_min` and
-  `range_max` with `anisotropy = TRUE`, where it was previously skipped. Either
-  can change `all_ok` for existing models.
+  This doesn't affect `range_ok` or `all_ok`, since such a fit can still have
+  converged. The existing check for overly large ranges now also applies to
+  `range_min` and `range_max` with `anisotropy = TRUE`, where it was previously
+  skipped. This can change `all_ok` for existing models.
 
 * `cAIC()` can now compare several models, like `AIC()`: `cAIC(fit1, fit2)`
   returns a data frame with the effective degrees of freedom and cAIC for each
