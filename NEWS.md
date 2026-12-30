@@ -1,5 +1,15 @@
 # sdmTMB (development version)
 
+* Fix several more problems in `sdmTMB_cv()`:
+
+  * `use_initial_fit = TRUE` with
+    `sdmTMBcontrol(collapse_spatial_variance = TRUE)` could omit a random field
+    from later folds if it had collapsed in the first fold. `previous_fit` in
+    `sdmTMB()` now only supplies starting values and no longer changes which
+    parameters are estimated. A `map` from the previous fit's
+    `sdmTMBcontrol()` must be supplied again. `previous_fit` is ignored if its
+    random fields differ from those of the model being fit.
+
 * Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh
   locations when `mesh` and `time` were supplied, folds were assigned randomly
   (no `fold_ids`), and the data were not sorted by time. This affected

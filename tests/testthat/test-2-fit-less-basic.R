@@ -644,3 +644,17 @@ test_that("previous_fit starts from the previous estimates", {
   expect_equal(logLik(fit2), logLik(fit))
   expect_lte(fit2$model$iterations, 2L)
 })
+
+test_that("previous_fit doesn't change which parameters are estimated", {
+  skip_on_cran()
+  d <- pcod_2011
+  set.seed(1)
+  d$g <- factor(sample(letters[1:8], nrow(d), replace = TRUE))
+  d$z <- d$depth_scaled + stats::rnorm(8)[d$g] + stats::rnorm(nrow(d))
+  fit <- sdmTMB(z ~ depth_scaled, data = d, spatial = "off")
+  # a random intercept is mapped off in `fit`
+  m1 <- sdmTMB(z ~ depth_scaled + (1 | g), data = d, spatial = "off")
+  m2 <- update(m1, previous_fit = fit)
+  expect_identical(names(m2$model$par), names(m1$model$par))
+  expect_equal(logLik(m2), logLik(m1), tolerance = 1e-6)
+})

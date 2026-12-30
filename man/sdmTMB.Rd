@@ -223,7 +223,10 @@ parameter transformations when priors are applied.}
 \item{previous_fit}{A previously fitted sdmTMB model to initialize the
 optimization with. Can greatly speed up fitting. Note that the model must
 be set up \emph{exactly} the same way. However, the data and \code{weights} arguments
-can change, which can be useful for cross-validation.}
+can change, which can be useful for cross-validation.
+Only starting values are used, not any \code{map} supplied to \code{\link[=sdmTMBcontrol]{sdmTMBcontrol()}}.
+Ignored if its spatial or spatiotemporal random fields differ from those
+of the model being fit.}
 
 \item{do_fit}{Fit the model (\code{TRUE}) or return the processed data without
 fitting (\code{FALSE})?}

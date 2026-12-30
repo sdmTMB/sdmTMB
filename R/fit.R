@@ -171,6 +171,9 @@
 #'   optimization with. Can greatly speed up fitting. Note that the model must
 #'   be set up *exactly* the same way. However, the data and `weights` arguments
 #'   can change, which can be useful for cross-validation.
+#'   Only starting values are used, not any `map` supplied to [sdmTMBcontrol()].
+#'   Ignored if its spatial or spatiotemporal random fields differ from those
+#'   of the model being fit.
 #' @param do_fit Fit the model (`TRUE`) or return the processed data without
 #'   fitting (`FALSE`)?
 #' @param experimental A named list for esoteric or in-development options. Here
@@ -1437,11 +1440,16 @@ sdmTMB <- function(
 
   if (tmb_data$threshold_func > 0) tmb_map$b_threshold <- NULL
 
-  # `previous_fit` replaces the parameters and map built above; the
-  # user's `control$start` and `control$map` then apply on top
+  # `previous_fit` replaces the starting values built above; the user's
+  # `control$start` then applies on top. If the random fields differ (e.g., one
+  # collapsed), the estimates can be poor starting values, so start fresh.
+  if (!is.null(previous_fit) &&
+      !(identical(previous_fit$spatial, spatial_user) &&
+        identical(previous_fit$spatiotemporal, spatiotemporal))) {
+    previous_fit <- NULL
+  }
   if (!is.null(previous_fit)) {
-    tmb_params <- previous_fit$parlist %||% previous_fit$tmb_params
-    tmb_map <- previous_fit$tmb_map
+    tmb_params <- .previous_params(previous_fit, tmb_params)
   }
 
   .validate_nonlocal_control(control, nonlocal_parsed)
@@ -1647,6 +1655,19 @@ sdmTMB <- function(
   if (!silent && control$getsd) cli_inform("running TMB sdreport\n")
   set_fit_results(out_structure, tmb_obj, tmb_opt, getsd = control$getsd,
     get_joint_precision = control$get_joint_precision)
+}
+
+# Starting values from `previous_fit`. Parameters with different dimensions
+# (e.g., fields on a different mesh) keep the values in `params`.
+.previous_params <- function(previous_fit, params) {
+  previous <- previous_fit$parlist %||% previous_fit$tmb_params
+  same_size <- vapply(names(params), function(nm) {
+    length(params[[nm]]) == length(previous[[nm]]) &&
+      identical(dim(params[[nm]]), dim(previous[[nm]]))
+  }, logical(1L))
+  reuse <- names(params)[same_size]
+  params[reuse] <- previous[reuse]
+  params
 }
 
 check_bounds <- function(.par, lower, upper) {
