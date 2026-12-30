@@ -74,3 +74,21 @@ test_that("make_mesh checks xy_cols", {
   d$Y <- as.character(d$Y)
   expect_error(make_mesh(d, c("X", "Y"), cutoff = 10), regexp = "must be numeric")
 })
+
+test_that("sdmTMB() errors if the mesh coordinates don't match the data rows", {
+  d <- pcod_2011
+  mesh <- make_mesh(d, c("X", "Y"), cutoff = 30)
+  d_sorted <- d[order(d$depth), ]
+  fit <- function(data) {
+    sdmTMB(density ~ 1, data = data, mesh = mesh, family = tweedie(), do_fit = FALSE)
+  }
+  expect_error(fit(d_sorted), regexp = "do not match")
+  expect_s3_class(fit(d), "sdmTMB")
+  # nothing to compare without the coordinates
+  d_sorted$X <- NULL
+  expect_s3_class(fit(d_sorted), "sdmTMB")
+  # missing-value rows are omitted from both
+  d$depth_scaled[c(2, 10)] <- NA
+  expect_s3_class(sdmTMB(density ~ depth_scaled, data = d, mesh = mesh,
+    family = tweedie(), do_fit = FALSE), "sdmTMB")
+})

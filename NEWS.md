@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* `sdmTMB()` now errors if the coordinates in `mesh` don't match those in
+  `data`. Previously, if the rows of `data` were reordered after calling
+  `make_mesh()`, observations were silently paired with the wrong mesh
+  locations. This includes `update()` with reordered `data`. **Refit any models
+  that now give this error.**
+
 * Fix several more problems in `sdmTMB_cv()`:
 
   * `cv_deviance_resid` was always 0 since version 1.2.0, because held-out

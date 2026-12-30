@@ -933,6 +933,7 @@ sdmTMB <- function(
       )
       cli::cli_abort(msg)
     }
+    check_mesh_rows(mesh, data)
   }
 
   family_names <- unique(family_spec$components$family_name)
@@ -1655,6 +1656,24 @@ sdmTMB <- function(
   if (!silent && control$getsd) cli_inform("running TMB sdreport\n")
   set_fit_results(out_structure, tmb_obj, tmb_opt, getsd = control$getsd,
     get_joint_precision = control$get_joint_precision)
+}
+
+# Observations are matched to the mesh by row, so the mesh must have been made
+# from the same rows in the same order. Skipped if `data` lacks the coordinates.
+check_mesh_rows <- function(mesh, data) {
+  xy_cols <- mesh$xy_cols
+  if (is.null(xy_cols) || !all(xy_cols %in% names(data))) return(invisible())
+  same <- vapply(1:2, function(i) {
+    isTRUE(all.equal(as.numeric(mesh$loc_xy[, i]), as.numeric(data[[xy_cols[i]]])))
+  }, logical(1L))
+  if (!all(same)) {
+    cli_abort(c(
+      "The coordinates in `mesh` do not match columns {.val {xy_cols}} in `data`.",
+      "i" = "Rows of `data` must be in the same order as when `make_mesh()` was called. Were they reordered or changed since?",
+      "i" = "Rerun `make_mesh()` with the data being fitted. To reuse a triangulation, use `make_mesh(data, xy_cols, mesh = your_mesh$mesh)`."
+    ))
+  }
+  invisible()
 }
 
 # Starting values from `previous_fit`. Parameters with different dimensions
