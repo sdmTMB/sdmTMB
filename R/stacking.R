@@ -12,7 +12,7 @@
 #'   estimates of predictive densities. You will want to set the seed
 #'   to the same value before fitting each model or manually construct
 #'   the fold IDs so that they are the same across models.
-#' @param include_folds An optional numeric vector specifying which folds to
+#' @param include_folds An optional vector of fold IDs specifying which folds to
 #'   include in the calculations. For example, if 5 folds are used for k-fold
 #'   cross validation, and the first 4 are needed to generate these weights,
 #'   `include_folds = 1:4`.
@@ -62,8 +62,7 @@
 sdmTMB_stacking <- function(model_list, include_folds = NULL) {
   n_models <- length(model_list)
   if (is.null(include_folds)) {
-    n_folds <- max(model_list[[1]]$data$cv_fold)
-    include_folds <- seq_len(n_folds)
+    include_folds <- unique(model_list[[1]]$data$cv_fold)
   }
 
   flds <- lapply(model_list, function(x) x$data$cv_fold)

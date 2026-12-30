@@ -12,7 +12,7 @@ estimates of predictive densities. You will want to set the seed
 to the same value before fitting each model or manually construct
 the fold IDs so that they are the same across models.}
 
-\item{include_folds}{An optional numeric vector specifying which folds to
+\item{include_folds}{An optional vector of fold IDs specifying which folds to
 include in the calculations. For example, if 5 folds are used for k-fold
 cross validation, and the first 4 are needed to generate these weights,
 \code{include_folds = 1:4}.}

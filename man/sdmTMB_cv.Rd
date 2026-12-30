@@ -39,11 +39,13 @@ used for all folds. This is faster and usually what you want.}
 \item{time}{The name of the time column. Leave as \code{NULL} if this is only
 spatial data.}
 
-\item{k_folds}{Number of folds.}
+\item{k_folds}{Number of folds. Ignored if \code{fold_ids} is supplied or
+\code{lfo = TRUE}.}
 
-\item{fold_ids}{Optional vector of user-supplied fold IDs. Can also be a
-single string, e.g. \code{"fold_id"}, naming a variable in \code{data}.
-Ignored if \code{lfo = TRUE}.}
+\item{fold_ids}{Optional vector of user-supplied fold IDs with any labels
+(e.g., numbers, years, or character). Can also be a single string, e.g.
+\code{"fold_id"}, naming a variable in \code{data}. Results by fold are in the sorted
+order of the IDs. Ignored if \code{lfo = TRUE}.}
 
 \item{lfo}{Logical. Use leave-future-out (LFO) cross validation? If \code{TRUE},
 data from earlier time steps are used to predict future time steps. The

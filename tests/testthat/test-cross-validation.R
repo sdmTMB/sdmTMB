@@ -1199,6 +1199,49 @@ test_that("CV arguments in `...` are found when passed through a wrapper", {
   )
 })
 
+test_that("CV works with any fold labels", {
+  skip_on_cran()
+
+  d <- pcod_2011
+  id <- rep(1:3, length.out = nrow(d))
+  fit_cv <- function(fold_ids, data = d) {
+    sdmTMB_cv(present ~ depth_scaled, data = data, spatial = "off",
+      family = binomial(), fold_ids = fold_ids, parallel = FALSE)
+  }
+  x <- fit_cv(id)
+  for (labels in list(2:4, c(0, 5, 10), c("a", "b", "c"), factor(c("a", "b", "c")))) {
+    y <- fit_cv(labels[id])
+    expect_equal(y$data$cv_loglik, x$data$cv_loglik)
+    expect_equal(y$fold_loglik, x$fold_loglik)
+    expect_identical(y$data$cv_fold, labels[id])
+  }
+  expect_equal(
+    sdmTMB_stacking(list(y, y)),
+    sdmTMB_stacking(list(x, x))
+  )
+
+  # output from a previous call
+  y <- fit_cv("cv_fold", data = x$data)
+  expect_equal(y$data$cv_loglik, x$data$cv_loglik)
+
+  expect_error(fit_cv(c(id, 1)), "fold_ids")
+  expect_error(fit_cv(rep(1, nrow(d))), "at least two folds")
+  d$present[id == 2] <- NA
+  expect_error(fit_cv(id, data = d), "no rows")
+})
+
+test_that("CV fold arguments are validated", {
+  expect_error(sdmTMB_cv(present ~ 1, data = pcod_2011, k_folds = 1), "k_folds")
+  expect_error(sdmTMB_cv(present ~ 1, data = pcod_2011, k_folds = 2.5), "k_folds")
+  expect_error(
+    sdmTMB_cv(present ~ 1, data = pcod_2011[1:3, ], k_folds = 4), "k_folds")
+  expect_error(
+    sdmTMB_cv(present ~ 1, data = pcod_2011, time = "year", lfo = TRUE,
+      lfo_forecast = 0, lfo_validations = 2),
+    "lfo_forecast"
+  )
+})
+
 test_that("CV returns NA if a fold's posterior can't be sampled", {
   local_mocked_bindings(cv_param_sampler = function(...) function(n) stop("not positive"))
   expect_warning(

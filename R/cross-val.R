@@ -99,10 +99,12 @@ ll_sdmTMB <- function(object, withheld_y, withheld_mu) {
 #'   reconstructed for each fold.
 #' @param time The name of the time column. Leave as `NULL` if this is only
 #'   spatial data.
-#' @param k_folds Number of folds.
-#' @param fold_ids Optional vector of user-supplied fold IDs. Can also be a
-#'   single string, e.g. `"fold_id"`, naming a variable in `data`.
-#'   Ignored if `lfo = TRUE`.
+#' @param k_folds Number of folds. Ignored if `fold_ids` is supplied or
+#'   `lfo = TRUE`.
+#' @param fold_ids Optional vector of user-supplied fold IDs with any labels
+#'   (e.g., numbers, years, or character). Can also be a single string, e.g.
+#'   `"fold_id"`, naming a variable in `data`. Results by fold are in the sorted
+#'   order of the IDs. Ignored if `lfo = TRUE`.
 #' @param lfo Logical. Use leave-future-out (LFO) cross validation? If `TRUE`,
 #'   data from earlier time steps are used to predict future time steps. The
 #'   `time` argument must be specified. See Details section below.
@@ -302,7 +304,22 @@ sdmTMB_cv <- function(
     predictive = c("mle-mvn", "mle-eb", "joint"),
     nsim = 100L,
     ...) {
-  if (k_folds < 1) cli_abort("`k_folds` must be >= 1.")
+  if (!lfo && is.null(fold_ids)) {
+    if (!is_whole_number(k_folds, min = 2)) {
+      cli_abort("`k_folds` must be one whole number >= 2.")
+    }
+    if (k_folds > nrow(data)) {
+      cli_abort("`k_folds` can't be larger than the number of rows in `data`.")
+    }
+  }
+  if (lfo) {
+    if (!is_whole_number(lfo_forecast)) {
+      cli_abort("`lfo_forecast` must be one whole number >= 1.")
+    }
+    if (!is_whole_number(lfo_validations)) {
+      cli_abort("`lfo_validations` must be one whole number >= 1.")
+    }
+  }
   if (missing(predictive)) {
     cli_inform(c(
       "i" = "`sdmTMB_cv()` now scores held-out data with `predictive = \"mle-mvn\"` by default (previously `\"mle-eb\"`).",
@@ -312,8 +329,7 @@ sdmTMB_cv <- function(
   }
   predictive <- match.arg(predictive)
   if (predictive != "mle-eb") {
-    if (!is.numeric(nsim) || length(nsim) != 1L || !is.finite(nsim) ||
-        nsim < 1 || nsim != floor(nsim)) {
+    if (!is_whole_number(nsim)) {
       cli_abort("`nsim` must be one finite, positive whole number.")
     }
     nsim <- as.integer(nsim)
@@ -351,27 +367,27 @@ sdmTMB_cv <- function(
       # restore the original row order to match `mesh`
       data <- data[order(data[["_sdm_order_"]]), , drop = FALSE]
     }
-    fold_ids <- "cv_fold"
   } else {
-    # fold_ids passed in; can be numeric, or a named column in `data`
-    data$cv_fold <- NA
-    if (length(fold_ids) == nrow(data)) {
-      data$cv_fold <- fold_ids
-    }
+    # fold_ids passed in; can be a vector, or a named column in `data`
     if (length(fold_ids) == 1L && is.character(fold_ids)) {
       if (!fold_ids %in% names(data)) {
         cli_abort("Name of fold identifier not found in data.")
       }
-      data$cv_fold <- data[[fold_ids]]
+      fold_ids <- data[[fold_ids]]
     }
-    if (length(fold_ids) > 1 && length(fold_ids) < nrow(data)) {
+    if (length(fold_ids) != nrow(data)) {
       cli_abort("Dimension of `fold_ids` doesn't match data and is not a named variable.")
     }
-    if (length(which(is.na(data$cv_fold))) > 0) {
+    if (anyNA(fold_ids)) {
       cli_abort("NAs found in `fold_ids`; please check `fold_ids` are specified correctly.")
     }
-    k_folds <- length(unique(data$cv_fold))
+    data$cv_fold <- fold_ids
   }
+  # `cv_fold` can have any labels; `fold` numbers them 1, 2, ... to index models
+  fold_labels <- sort(unique(data$cv_fold))
+  fold <- match(data$cv_fold, fold_labels)
+  k_folds <- length(fold_labels)
+  if (k_folds < 2L) cli_abort("`fold_ids` must have at least two folds.")
   if (time == "_sdmTMB_time") { # undo changes above, make time NULL
     data[["_sdmTMB_time"]] <- NULL
     time <- NULL
@@ -409,13 +425,8 @@ sdmTMB_cv <- function(
     cli_abort("Please use a character value for 'offset' (indicating the column name) for cross validation.")
   }
 
-  if (k_folds > 1) {
-    # data in kth fold get weight of 0:
-    fold_weights <- ifelse(data$cv_fold == 1L, 0, 1)
-  } else {
-    fold_weights <- rep(1, nrow(data))
-  }
-  if (lfo) fold_weights <- ifelse(data$cv_fold == 1L, 1, 0)
+  # held-out data get weight of 0 (first fold):
+  fold_weights <- if (lfo) ifelse(fold == 1L, 1, 0) else ifelse(fold == 1L, 0, 1)
 
   if (use_initial_fit) {
     # run model on first fold to get starting values:
@@ -443,10 +454,10 @@ sdmTMB_cv <- function(
 
   fit_func <- function(k) {
     if (lfo) {
-      fold_weights <- ifelse(data$cv_fold <= k, 1, 0)
+      fold_weights <- ifelse(fold <= k, 1, 0)
     } else {
       # data in kth fold get weight of 0:
-      fold_weights <- ifelse(data$cv_fold == k, 0, 1)
+      fold_weights <- ifelse(fold == k, 0, 1)
     }
     if (k == 1L && use_initial_fit) {
       object <- fit1
@@ -477,7 +488,10 @@ sdmTMB_cv <- function(
     # rows `sdmTMB()` omitted for missing values are not validated
     obj_order <- object$data[["_sdm_order_"]]
     validation_fold <- if (lfo) k + lfo_forecast else k
-    validation <- data$cv_fold == validation_fold & data[["_sdm_order_"]] %in% obj_order
+    validation <- fold == validation_fold & data[["_sdm_order_"]] %in% obj_order
+    if (!any(validation)) {
+      cli_abort("Fold {fold_labels[validation_fold]} has no rows to validate after omitting missing values.")
+    }
     cv_data <- data[validation, , drop = FALSE]
 
     validation_order <- cv_data[["_sdm_order_"]]
@@ -614,6 +628,10 @@ sdmTMB_cv <- function(
     max_gradients = max_grad
   )
   `class<-`(out, "sdmTMB_cv")
+}
+
+is_whole_number <- function(x, min = 1) {
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x >= min && x == floor(x)
 }
 
 # CV scoring doesn't need the joint precision; skip it unless the user

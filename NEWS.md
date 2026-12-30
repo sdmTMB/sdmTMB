@@ -20,6 +20,16 @@
     function could silently pick up a different object with the same name in
     the wrapper, or not be found.
 
+  * `fold_ids` can now have any labels. IDs other than 1, 2, ..., K usually
+    caused an error but could silently leave data out of the results of models
+    with `nonlocal_formula`. A column named `cv_fold` can now be used, and
+    `sdmTMB_stacking()` accepts any labels.
+
+  * `k_folds = 1`, folds without any rows to validate, `lfo_forecast = 0`,
+    fractional numbers of folds or time steps, and missing values in the time
+    column are now errors. With `k_folds = 1` the model was fit to no data
+    (or scored on the data it was fit to if `use_initial_fit = TRUE`).
+
   * `predictive = "joint"` now returns `NA` with a warning for a fold whose
     joint precision matrix isn't positive definite instead of stopping.
 
