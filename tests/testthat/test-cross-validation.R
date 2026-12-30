@@ -270,6 +270,33 @@ test_that("CV report likelihood respects row order and user weights", {
   }
 })
 
+test_that("Random CV folds keep data aligned with the mesh if unsorted by time #564", {
+  skip_on_cran()
+
+  set.seed(1)
+  d <- pcod_2011[sample(nrow(pcod_2011)), , drop = FALSE]
+  mesh <- make_mesh(d, c("X", "Y"), cutoff = 20)
+  fit_cv <- function(...) {
+    sdmTMB_cv(
+      present ~ depth_scaled,
+      data = d,
+      mesh = mesh,
+      time = "year",
+      spatial = "on",
+      spatiotemporal = "off",
+      family = binomial(),
+      predictive = "mle-eb",
+      parallel = FALSE,
+      ...
+    )
+  }
+  x <- fit_cv(k_folds = 2)
+  y <- fit_cv(fold_ids = x$data$cv_fold)
+
+  expect_equal(x$models[[1]]$data$X, mesh$loc_xy[, 1], ignore_attr = TRUE)
+  expect_equal(x$data$cv_loglik, y$data$cv_loglik, tolerance = 1e-6)
+})
+
 test_that("CV report likelihood preserves binomial trial sizes", {
   d <- pcod_2011
   d$proportion <- (d$present + 1) / 3

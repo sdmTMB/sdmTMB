@@ -348,6 +348,8 @@ sdmTMB_cv <- function(
         x
       })
       data <- do.call(rbind, dd)
+      # restore the original row order to match `mesh`
+      data <- data[order(data[["_sdm_order_"]]), , drop = FALSE]
     }
     fold_ids <- "cv_fold"
   } else {

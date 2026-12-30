@@ -1,5 +1,14 @@
 # sdmTMB (development version)
 
+* Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh
+  locations when `mesh` and `time` were supplied, folds were assigned randomly
+  (no `fold_ids`), and the data were not sorted by time. This affected
+  cross-validation of models with random fields or other terms that use the
+  mesh, in all versions since at least 0.3.0. If `is.unsorted(data$year)` (or
+  your time column) is `TRUE`, rerun affected cross-validations. Results from
+  data sorted by time, or using `mesh_args`, `fold_ids`, or `lfo = TRUE`, were
+  not affected. #564
+
 * `sanity()` now returns `all_ok = TRUE` if `nlminb()` reached its iteration or
   evaluation limit but all other checks pass, since the Newton updates that
   follow can finish the optimization without changing the convergence code.
