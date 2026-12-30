@@ -749,7 +749,7 @@ print.sdmTMB_cv <- function(x, ...) {
     cat("\n")
   }
   cat(paste0(nconverged, " out of ", nfolds, " models are consistent with convergence.\n"))
-  cat("Figure out which folds these are in the `converged` list element.\n")
+  cat("Figure out which folds these are in the `pdHess` list element.\n")
   cat("\n")
   cat(paste0("Out-of-sample log likelihood for each fold: ", paste(round(x$fold_loglik, 2), collapse = ", "), ".\n"))
   cat("Access these values in the `fold_loglik` list element.\n")
