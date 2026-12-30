@@ -200,3 +200,22 @@ test_that("confint() respects `model` and `parm`", {
   expect_equal(confint(fit, "depth_scaled"), x["depth_scaled", , drop = FALSE])
   expect_equal(confint(fit, 1), x[1, , drop = FALSE])
 })
+
+test_that("vcov() includes fixed effects integrated out by REML or `profile`", {
+  skip_on_cran()
+  fit <- function(...) {
+    sdmTMB(density ~ depth_scaled, data = pcod_2011, mesh = pcod_mesh_2011,
+      family = tweedie(), ...)
+  }
+  fit_ml <- fit()
+  fit_reml <- fit(reml = TRUE)
+  fit_prof <- fit(control = sdmTMBcontrol(profile = "b_j"))
+  for (f in list(fit_ml, fit_reml, fit_prof)) {
+    v <- vcov(f)
+    expect_equal(colnames(v), c("(Intercept)", "depth_scaled"))
+    expect_equal(unname(sqrt(diag(v))), tidy(f)$std.error, tolerance = 1e-5)
+    expect_equal(dim(vcov(f, complete = TRUE)), dim(vcov(fit_ml, complete = TRUE)))
+  }
+  skip_if_not_installed("effects")
+  expect_s3_class(effects::Effect("depth_scaled", fit_reml), "eff")
+})

@@ -1,5 +1,8 @@
 # sdmTMB (development version)
 
+* Fix `vcov()` returning an empty matrix for models fit with `reml = TRUE` or
+  `sdmTMBcontrol(profile = )`. `effects::Effect()` now works with these models.
+
 * `confint()` now has a `model` argument for delta models. Previously,
   `confint(fit, model = 2)` silently returned intervals for the first component.
   `parm`, which was ignored, now selects parameters.

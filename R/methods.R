@@ -65,8 +65,7 @@ vcov.sdmTMB <- function(object, complete = FALSE, model = 1, ...) {
     model <- .get_delta_model(object, model, use_attribute = missing(model))
   }
 
-  sdr <- object$sd_report
-  v <- sdr$cov.fixed
+  v <- cov_fixed(object)
   fe <- tidy(object, model = model, silent = TRUE)$term
   nm <- colnames(v)
 
@@ -93,6 +92,22 @@ vcov.sdmTMB <- function(object, complete = FALSE, model = 1, ...) {
   } else {
     return(v[i,i,drop=FALSE])
   }
+}
+
+# Covariance of the estimated fixed parameters. `cov.fixed` lacks fixed effects
+# that REML or `control$profile` integrate out, so then use the joint precision.
+cov_fixed <- function(object) {
+  env <- object$tmb_obj$env
+  nm <- names(env$last.par.best)
+  integrated <- seq_along(nm) %in% env$random & nm %in% c("b_j", "b_j2", "bs")
+  if (!any(integrated)) return(object$sd_report$cov.fixed)
+  keep <- which(integrated | !seq_along(nm) %in% env$random)
+  Q <- sd_report_joint(object)$jointPrecision
+  E <- Matrix::sparseMatrix(i = keep, j = seq_along(keep), x = 1,
+    dims = c(nrow(Q), length(keep)))
+  v <- as.matrix(Matrix::solve(Q, E))[keep, , drop = FALSE]
+  dimnames(v) <- list(nm[keep], nm[keep])
+  v
 }
 
 #' Get CIs
