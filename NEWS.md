@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* Fix `spread_sims()` and `gather_sims()` with `share_range = FALSE`: `sigma_E`
+  was calculated with the spatial range. The spatiotemporal range is now
+  included as `range_spatiotemporal`. With more than one spatially varying
+  coefficient, all of their SDs are now included, with names such as
+  `sigma_Z_depth`; previously, only the first was converted to an SD.
+
 * Fix `ranef()` swapping the names of random slopes if a term had more than one
   slope and they weren't in alphabetical order (e.g., `(1 + z + a | g)`).
   `tidy(fit, "ran_vals")` was not affected.

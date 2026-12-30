@@ -385,3 +385,34 @@ test_that("predict() can draw random effects only with sample_fe = FALSE", {
     "requires a model with random effects"
   )
 })
+
+test_that("spread_sims() uses each field's own range and SD", {
+  skip_on_cran()
+  set.seed(3)
+  d <- data.frame(year = rep(1:5, each = 200), X = runif(1000), Y = runif(1000),
+    a = rnorm(1000), b = rnorm(1000))
+  mesh <- make_mesh(d, c("X", "Y"), cutoff = 0.1)
+  s <- simulate_new(~1, data = d, mesh = mesh, time = "year", range = c(0.8, 0.25),
+    sigma_O = 0.6, sigma_E = 0.4, phi = 0.1, B = 0.2, seed = 2)
+  d$y <- s$observed
+  mle <- function(fit, term) {
+    td <- tidy(fit, "ran_pars")
+    td$estimate[td$term == term]
+  }
+  fit <- sdmTMB(y ~ 1, data = d, mesh = mesh, time = "year", share_range = FALSE)
+  set.seed(1)
+  x <- spread_sims(fit, nsim = 1000)
+  expect_equal(c(median(x$range), median(x$range_spatiotemporal)),
+    mle(fit, "range"), tolerance = 0.1)
+  expect_equal(median(x$sigma_O), mle(fit, "sigma_O"), tolerance = 0.1)
+  expect_equal(median(x$sigma_E), mle(fit, "sigma_E"), tolerance = 0.1)
+  expect_false(any(grepl("ln_kappa", names(x))))
+
+  d$y <- d$y + d$a * sin(5 * d$X) / 2 + d$b * cos(5 * d$Y)
+  fit <- sdmTMB(y ~ 1, data = d, mesh = mesh, spatial_varying = ~ 0 + a + b)
+  set.seed(1)
+  x <- spread_sims(fit, nsim = 1000)
+  expect_equal(c(median(x$sigma_Z_a), median(x$sigma_Z_b)), mle(fit, "sigma_Z"),
+    tolerance = 0.1)
+  expect_false(any(grepl("ln_tau", names(x))))
+})

@@ -22,6 +22,11 @@
 #' * `.iteration`: the sample ID
 #' * columns for each parameter with a sample per row
 #'
+#' With `share_range = FALSE`, `range` is for the spatial field and
+#' `range_spatiotemporal` is for the spatiotemporal field. With more than one
+#' spatially varying coefficient, their SDs are named `sigma_Z_` followed by
+#' the coefficient name.
+#'
 #' @examples
 #' m <- sdmTMB(density ~ depth_scaled,
 #'   data = pcod_2011, mesh = pcod_mesh_2011, family = tweedie())
@@ -57,14 +62,31 @@ spread_sims <- function(object, nsim = 200) {
   }
   pn[pn == "b_j"] <- b_names
   if (sum(pn == "bs") == length(bs_names)) pn[pn == "bs"] <- bs_names
-  row.names(samps) <- pn
-  out <- as.data.frame(t(samps))
   is_areal <- is_areal_fit(object)
   is_car <- is_car_fit(object)
-  has_ln_kappa <- "ln_kappa" %in% names(out)
+  # Draws of `ln_kappa` for the spatial (1) or spatiotemporal (2) field, or its
+  # fixed value if mapped off
+  kappa_map <- as.integer(object$tmb_map$ln_kappa)
+  ln_kappa <- lapply(1:2, function(i) {
+    if (is.na(kappa_map[i])) return(object$parlist$ln_kappa[i])
+    samps[which(pn == "ln_kappa")[kappa_map[i]], ]
+  })
+  field_sd <- function(ln_tau, i) {
+    if (is_areal) return(exp(-ln_tau))
+    1 / sqrt(4 * pi * exp(2 * ln_tau + 2 * ln_kappa[[i]]))
+  }
+  ln_tau_Z <- samps[pn == "ln_tau_Z", , drop = FALSE]
+  converted <- pn %in% c("ln_kappa", "ln_tau_Z")
+  has_ln_kappa <- "ln_kappa" %in% pn
+  samps <- samps[!converted, , drop = FALSE]
+  row.names(samps) <- pn[!converted]
+  out <- as.data.frame(t(samps))
 
   if (has_ln_kappa && !is_areal) {
-    out$range <- sqrt(8) / exp(out$ln_kappa)
+    out$range <- sqrt(8) / exp(ln_kappa[[1]])
+    if (!identical(kappa_map[1], kappa_map[2])) {
+      out$range_spatiotemporal <- sqrt(8) / exp(ln_kappa[[2]])
+    }
   }
   if ("ln_phi" %in% names(out)) {
     out$phi <- exp(out$ln_phi)
@@ -82,36 +104,16 @@ spread_sims <- function(object, nsim = 200) {
       out$rho_sar <- 2 * stats::plogis(out$logit_rho_sar) - 1
     }
   }
-  if ("ln_tau_O" %in% names(out)) {
-    if (is_areal || !has_ln_kappa) {
-      out$sigma_O <- exp(-out$ln_tau_O)
-    } else {
-      out$sigma_O <- 1 / sqrt(4 * pi * exp(2 * out$ln_tau_O + 2 * out$ln_kappa))
-    }
+  if ("ln_tau_O" %in% names(out)) out$sigma_O <- field_sd(out$ln_tau_O, 1L)
+  if ("ln_tau_E" %in% names(out)) out$sigma_E <- field_sd(out$ln_tau_E, 2L)
+  z_names <- "sigma_Z"
+  if (length(object$spatial_varying) > 1L) {
+    z_names <- estimated_names(paste0("sigma_Z_", object$spatial_varying),
+      object$tmb_map$ln_tau_Z)
   }
-  if ("ln_tau_E" %in% names(out)) {
-    if (is_areal || !has_ln_kappa) {
-      out$sigma_E <- exp(-out$ln_tau_E)
-    } else {
-      out$sigma_E <- 1 / sqrt(4 * pi * exp(2 * out$ln_tau_E + 2 * out$ln_kappa))
-    }
-  }
-  if ("ln_tau_Z" %in% names(out)) {
-    if (is_areal || !has_ln_kappa) {
-      out$sigma_Z <- exp(-out$ln_tau_Z)
-    } else {
-      out$sigma_Z <- 1 / sqrt(4 * pi * exp(2 * out$ln_tau_Z + 2 * out$ln_kappa))
-    }
-  }
-  if ("ln_tau_O_trend" %in% names(out)) {
-    if (is_areal || !has_ln_kappa) {
-      out$sigma_O_trend <- exp(-out$ln_tau_O_trend)
-    } else {
-      out$sigma_O_trend <- 1 / sqrt(4 * pi * exp(2 * out$ln_tau_O_trend + 2 * out$ln_kappa))
-    }
-  }
-  out$ln_kappa <- out$ln_tau_O <- out$ln_tau_E <- out$ln_tau_O_trend <-
-    out$ln_tau_Z <- out$ar1_phi <- out$thetaf <- out$ln_phi <- out$logit_rho_sar <- NULL
+  for (i in seq_len(nrow(ln_tau_Z))) out[[z_names[i]]] <- field_sd(ln_tau_Z[i, ], 1L)
+  out$ln_tau_O <- out$ln_tau_E <- out$ar1_phi <- out$thetaf <- out$ln_phi <-
+    out$logit_rho_sar <- NULL
   data.frame(.iteration = seq_len(n_sims), out)
 }
 
