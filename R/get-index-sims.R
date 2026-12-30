@@ -16,7 +16,9 @@
 #' @details This function does nothing more than summarize and reshape the
 #'   matrix of simulation draws into a data frame.
 #'
-#' @param obj [predict.sdmTMB()] output with `nsim > 0`.
+#' @param obj [predict.sdmTMB()] output with `nsim > 0`. For output on the
+#'   response scale, including from [simulate.sdmTMB()] with `newdata`, supply
+#'   `area_function` and `agg_function` for natural space.
 #' @param level The confidence level.
 #' @param return_sims Logical. Return simulation draws? The default (`FALSE`) is
 #'   a quantile summary of those simulation draws.
@@ -100,7 +102,15 @@ get_index_sims <- function(obj,
   cli_inform(c("We generally recommend using `get_index(..., bias_correct = TRUE)`",
     "rather than `get_index_sims()`."))
 
-  if(length(attributes(obj))>3) {
+  if (identical(attr(obj, "link"), "response")) {
+    if (missing(area_function) || missing(agg_function)) {
+      cli_abort(c(
+        "`obj` is on the response scale, but the default `area_function` and `agg_function` are for log-scale values.",
+        "i" = "Use `area_function = function(x, area) x * area` and `agg_function = sum`.",
+        "i" = "If you have already logged the values, set `attr(obj, \"link\") <- \"log\"`."
+      ))
+    }
+  } else if (length(attributes(obj)) > 3) {
   if (!(attr(obj,"link") == "log")) {
     cli_warn(c("Default `agg_function` and `area_function` apply to ",
       "values provided that are in log space. This matrix may be of ",

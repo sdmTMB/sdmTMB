@@ -121,8 +121,7 @@
   cli_abort("`model` argument isn't valid; should be `NA`, `1`, or `2`.")
 }
 
-.family_spec_prediction_link_name <- function(family_spec, row_family_id, model = NA_integer_, simulated = FALSE) {
-  if (simulated) return("response")
+.family_spec_prediction_link_name <- function(family_spec, row_family_id, model = NA_integer_) {
   link1 <- .family_spec_component_value(family_spec, row_family_id, 1L, "link_name")
   if (family_spec$n_m == 1L || isTRUE(model == 1L)) {
     links <- link1

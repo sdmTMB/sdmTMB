@@ -15,7 +15,9 @@ get_index_sims(
 )
 }
 \arguments{
-\item{obj}{\code{\link[=predict.sdmTMB]{predict.sdmTMB()}} output with \code{nsim > 0}.}
+\item{obj}{\code{\link[=predict.sdmTMB]{predict.sdmTMB()}} output with \code{nsim > 0}. For output on the
+response scale, including from \code{\link[=simulate.sdmTMB]{simulate.sdmTMB()}} with \code{newdata}, supply
+\code{area_function} and \code{agg_function} for natural space.}
 
 \item{level}{The confidence level.}
 

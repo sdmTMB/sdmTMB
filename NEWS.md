@@ -1,5 +1,12 @@
 # sdmTMB (development version)
 
+* `simulate()` with `newdata` now labels its output as on the response scale.
+  It was labelled with the model's link, so `get_range_edge()` silently
+  exponentiated the simulated values and `get_index_sims()` did so without its
+  usual warning. `get_index_sims()` now errors for any response-scale values
+  unless given a natural-space `area_function` and `agg_function`. If you log
+  simulated values first, also set `attr(x, "link") <- "log"`.
+
 * Fix `vcov()` returning an empty matrix for models fit with `reml = TRUE` or
   `sdmTMBcontrol(profile = )`. `effects::Effect()` now works with these models.
 

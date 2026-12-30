@@ -763,11 +763,7 @@ simulate.sdmTMB <- function(object, nsim = 1L, seed = sample.int(1e6, 1L),
     if (!is.null(newdata)) {
       rownames(ret) <- newdata[[object$time]] # for use in index calcs
       attr(ret, "time") <- object$time
-      attr(ret, "link") <- .family_spec_prediction_link_name(
-        family_spec = family_spec,
-        row_family_id = row_family_id,
-        model = as.integer(model[[1]])
-      )
+      attr(ret, "link") <- "response"
     }
 
     attr(ret, "type") <- type
