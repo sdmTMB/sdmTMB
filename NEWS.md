@@ -16,6 +16,10 @@
     `sdmTMBcontrol()` must be supplied again. `previous_fit` is ignored if its
     random fields differ from those of the model being fit.
 
+  * `weights` and `censored_upper` passed through the `...` of a wrapper
+    function could silently pick up a different object with the same name in
+    the wrapper, or not be found.
+
 * Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh
   locations when `mesh` and `time` were supplied, folds were assigned randomly
   (no `fold_ids`), and the data were not sorted by time. This affected

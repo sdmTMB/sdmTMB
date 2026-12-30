@@ -377,18 +377,17 @@ sdmTMB_cv <- function(
     time <- NULL
   }
 
-  dot_args <- as.list(substitute(list(...)))[-1L]
+  # use values, not expressions: these may come from a wrapper function's `...`
+  dot_args <- list(...)
 
-  if ("family" %in% names(dot_args)) {
-    family_arg <- eval(dot_args$family, envir = parent.frame())
-    if (.is_named_family_list(family_arg) && length(family_arg) > 1L) {
-      cli_abort("`sdmTMB_cv()` is not yet supported for multi-family models.")
-    }
+  family_arg <- dot_args[["family"]]
+  if (.is_named_family_list(family_arg) && length(family_arg) > 1L) {
+    cli_abort("`sdmTMB_cv()` is not yet supported for multi-family models.")
   }
 
   # Extract user-supplied weights if provided
-  if ("weights" %in% names(dot_args)) {
-    user_weights <- eval(dot_args$weights, envir = parent.frame())
+  user_weights <- dot_args[["weights"]]
+  if (!is.null(user_weights)) {
     if (length(user_weights) != nrow(data)) {
       cli_abort("`weights` must have the same length as the number of rows in `data`.")
     }
@@ -398,24 +397,16 @@ sdmTMB_cv <- function(
   } else {
     user_weights <- rep(1, nrow(data))
   }
-  user_weights <- user_weights[data[["_sdm_order_"]]]
 
-  # Censoring bounds follow the reordered data, as `weights` do
-  .censored_upper <- eval(dot_args$censored_upper, envir = parent.frame())
-  if (!is.null(.censored_upper) && !is.character(.censored_upper)) {
-    if (length(.censored_upper) != nrow(data)) {
-      cli_abort("`censored_upper` must have one value per row of `data`.")
-    }
-    .censored_upper <- .censored_upper[data[["_sdm_order_"]]]
+  .censored_upper <- dot_args[["censored_upper"]]
+  if (!is.null(.censored_upper) && !is.character(.censored_upper) &&
+      length(.censored_upper) != nrow(data)) {
+    cli_abort("`censored_upper` must have one value per row of `data`.")
   }
 
-  if ("offset" %in% names(dot_args)) {
-    if (!is.character(dot_args$offset)) {
-      cli_abort("Please use a character value for 'offset' (indicating the column name) for cross validation.")
-    }
-    .offset <- eval(dot_args$offset)
-  } else {
-    .offset <- NULL
+  .offset <- dot_args[["offset"]]
+  if (!is.null(.offset) && !is.character(.offset)) {
+    cli_abort("Please use a character value for 'offset' (indicating the column name) for cross validation.")
   }
 
   if (k_folds > 1) {
@@ -465,7 +456,6 @@ sdmTMB_cv <- function(
       } else {
         mesh <- spde
       }
-      dot_args <- as.list(substitute(list(...)))[-1L] # re-evaluate here! issue #54
       dot_args <- list(...)
       dot_args$offset <- NULL
       dot_args$weights <- NULL

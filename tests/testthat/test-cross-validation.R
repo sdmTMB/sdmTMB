@@ -1174,3 +1174,27 @@ test_that("CV with use_initial_fit matches independent fits if meshes or fields 
   expect_equal(y$fold_loglik, x$fold_loglik, tolerance = 1e-4)
   expect_true(all(y$pdHess))
 })
+
+test_that("CV arguments in `...` are found when passed through a wrapper", {
+  skip_on_cran()
+
+  d <- pcod_2011
+  fold <- rep(1:2, length.out = nrow(d))
+  wrapper <- function(data, ...) {
+    w <- rep(100, nrow(data)) # must not mask the caller's `w`
+    sdmTMB_cv(data = data, ...)
+  }
+  caller <- function() {
+    w <- rep(1, nrow(d))
+    fam <- binomial()
+    off <- "log_effort"
+    d$log_effort <- 0.1
+    wrapper(d, formula = present ~ 1, spatial = "off", family = fam,
+      weights = w, offset = off, fold_ids = fold, parallel = FALSE)
+  }
+  x <- caller()
+  expect_equal(
+    x$data$cv_loglik,
+    stats::dbinom(d$present, 1, x$data$cv_predicted, log = TRUE)
+  )
+})
