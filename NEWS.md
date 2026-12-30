@@ -4,8 +4,9 @@
   It was labelled with the model's link, so `get_range_edge()` silently
   exponentiated the simulated values and `get_index_sims()` did so without its
   usual warning. `get_index_sims()` now errors for any response-scale values
-  unless given a natural-space `area_function` and `agg_function`. If you log
-  simulated values first, also set `attr(x, "link") <- "log"`.
+  unless given a natural-space `agg_function` (and `area_function` if areas
+  aren't all 1). **`get_index_sims(log(x))` with simulated values `x` now
+  errors too**; set `attr(x, "link") <- "log"` on the logged values first.
 
 * Fix `vcov()` returning an empty matrix for models fit with `reml = TRUE` or
   `sdmTMBcontrol(profile = )`. `effects::Effect()` now works with these models.

@@ -194,7 +194,10 @@ test_that("simulate() can turn off observation error", {
   # simulated values are on the response scale
   expect_identical(attr(s, "link"), "response")
   expect_error(get_index_sims(s), regexp = "response scale")
-  expect_error(get_index_sims(s, agg_function = sum), regexp = "response scale")
+  expect_error(get_index_sims(s, agg_function = sum, area = rep(2, nrow(s))),
+    regexp = "response scale")
+  expect_equal(get_index_sims(s, agg_function = sum)$est[1],
+    median(colSums(s[qcs_grid$year == 2003, ])))
   ind <- expect_no_warning(get_index_sims(s,
     area = rep(2, nrow(s)), area_function = function(x, area) x * area, agg_function = sum))
   expect_equal(ind$est[1], 2 * median(colSums(s[qcs_grid$year == 2003, ])))

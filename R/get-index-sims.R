@@ -103,7 +103,8 @@ get_index_sims <- function(obj,
     "rather than `get_index_sims()`."))
 
   if (identical(attr(obj, "link"), "response")) {
-    if (missing(area_function) || missing(agg_function)) {
+    # the default `area_function` changes nothing if all areas are 1
+    if (missing(agg_function) || (missing(area_function) && any(area != 1))) {
       cli_abort(c(
         "`obj` is on the response scale, but the default `area_function` and `agg_function` are for log-scale values.",
         "i" = "Use `area_function = function(x, area) x * area` and `agg_function = sum`.",
