@@ -470,6 +470,7 @@ model.frame.sdmTMB <- function(formula, ...) {
 update.sdmTMB <- function(object, formula., ..., evaluate = TRUE) {
   check_fit_version(object)
   call <- object$call
+  call$previous_fit <- NULL # defunct, but can be in calls of older fits
   new_args <- list(...)
 
   # handle formula update if provided

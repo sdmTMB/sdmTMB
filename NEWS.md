@@ -51,9 +51,8 @@
 
   * Fix `cv_deviance_resid` always being 0 since version 1.2.0.
 
-  * Fix `use_initial_fit = TRUE` reusing the first fold's mesh with
-    `mesh_args`, and possibly omitting random fields from later folds with
-    `collapse_spatial_variance = TRUE`.
+  * The `use_initial_fit` argument is defunct. It was rarely much faster, had to
+    be run before subsequent parallel fits, and added code complexity.
 
   * Fix `weights` and `censored_upper` being mismatched or not found when
     passed through the `...` of a wrapper function.
@@ -67,9 +66,10 @@
   * `predictive = "joint"` returns `NA` with a warning, instead of stopping, if
     a fold's joint precision matrix isn't positive definite.
 
-* `previous_fit` in `sdmTMB()` now only supplies starting values. Supply any
-  `map` again via `sdmTMBcontrol()`. `previous_fit` is ignored if its random
-  fields differ from those of the model being fit.
+* The `previous_fit` argument of `sdmTMB()` is defunct. It could also replace
+  fixed values, such as `df` in `student()`, and which parameters were estimated.
+  To start from the estimates of a previous model `fit`, use `control =
+  sdmTMBcontrol(start = fit$parlist[unique(names(fit$model$par))])`.
 
 * `sanity()` now returns `all_ok = TRUE` if `nlminb()` reached its iteration or
   evaluation limit but all other checks pass, since the Newton updates that

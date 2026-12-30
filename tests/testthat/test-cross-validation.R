@@ -396,32 +396,6 @@ test_that("Cross validation with offsets works", {
     parallel = FALSE #<
   )
 
-  set.seed(1)
-  fit_cv_off3 <- sdmTMB_cv(
-    density ~ 1,
-    data = d,
-    mesh = pcod_mesh_2011,
-    family = tweedie(),
-    spatial = "off",
-    offset = "log_effort", #<
-    k_folds = 2,
-    use_initial_fit = TRUE, #<
-    parallel = TRUE #<
-  )
-
-  set.seed(1)
-  fit_cv_off4 <- sdmTMB_cv(
-    density ~ 1,
-    data = d,
-    mesh = pcod_mesh_2011,
-    family = tweedie(),
-    spatial = "off",
-    offset = "log_effort", #<
-    k_folds = 2,
-    use_initial_fit = TRUE, #<
-    parallel = FALSE #<
-  )
-
   # now without offset
   set.seed(1)
   fit_cv_off5 <- sdmTMB_cv(
@@ -431,7 +405,6 @@ test_that("Cross validation with offsets works", {
     family = tweedie(),
     spatial = "off",
     k_folds = 2,
-    use_initial_fit = TRUE, #<
     parallel = TRUE #<
   )
 
@@ -443,44 +416,15 @@ test_that("Cross validation with offsets works", {
     family = tweedie(),
     spatial = "off",
     k_folds = 2,
-    use_initial_fit = TRUE, #<
-    parallel = FALSE #<
-  )
-
-  set.seed(1)
-  fit_cv_off7 <- sdmTMB_cv(
-    density ~ 1,
-    data = d,
-    mesh = pcod_mesh_2011,
-    family = tweedie(),
-    spatial = "off",
-    k_folds = 2,
-    use_initial_fit = FALSE, #<
-    parallel = FALSE #<
-  )
-
-  set.seed(1)
-  fit_cv_off8 <- sdmTMB_cv(
-    density ~ 1,
-    data = d,
-    mesh = pcod_mesh_2011,
-    family = tweedie(),
-    spatial = "off",
-    k_folds = 2,
-    use_initial_fit = TRUE, #<
     parallel = FALSE #<
   )
 
   expect_equal(round(fit_cv_off1$models[[1]]$model$par, 4), round(fit_cv_off2$models[[1]]$model$par, 4))
-  expect_equal(round(fit_cv_off1$models[[1]]$model$par, 4), round(fit_cv_off3$models[[1]]$model$par, 4))
-  expect_equal(round(fit_cv_off1$models[[1]]$model$par, 4), round(fit_cv_off4$models[[1]]$model$par, 4))
 
   # with/without offset:
   expect_false(identical(fit_cv_off1$models[[1]]$model$par, fit_cv_off5$models[[1]]$model$par))
 
   expect_equal(round(fit_cv_off5$models[[1]]$model$par, 4), round(fit_cv_off6$models[[1]]$model$par, 4))
-  expect_equal(round(fit_cv_off5$models[[1]]$model$par, 4), round(fit_cv_off7$models[[1]]$model$par, 4))
-  expect_equal(round(fit_cv_off5$models[[1]]$model$par, 4), round(fit_cv_off8$models[[1]]$model$par, 4))
 
   # future::plan(future::sequential)
 })
@@ -561,21 +505,6 @@ test_that("Cross validation with weights works", {
   # Test that predictions exist
   expect_true("cv_predicted" %in% names(x_weighted$data))
   expect_true("cv_loglik" %in% names(x_weighted$data))
-
-  # Test with use_initial_fit = TRUE
-  set.seed(1)
-  x_weighted_init <- sdmTMB_cv(
-    density ~ depth_scaled,
-    data = d,
-    mesh = pcod_mesh_2011,
-    family = tweedie(),
-    spatial = "off",
-    k_folds = 2,
-    weights = weights_vec,
-    use_initial_fit = TRUE
-  )
-  expect_s3_class(x_weighted_init, "sdmTMB_cv")
-  expect_equal(class(x_weighted_init$sum_loglik), "numeric")
 
   # Test error handling for mismatched weights length
   expect_error(
@@ -1127,7 +1056,7 @@ test_that("CV deviance residuals are calculated for held-out rows", {
   expect_equal(x$data$cv_deviance_resid, expected, tolerance = 1e-6)
 })
 
-test_that("CV with use_initial_fit matches independent fits if meshes or fields differ by fold", {
+test_that("CV works if meshes or fields differ by fold", {
   skip_on_cran()
 
   d <- pcod_2011
@@ -1147,10 +1076,9 @@ test_that("CV with use_initial_fit matches independent fits if meshes or fields 
   args <- list(present ~ depth_scaled, family = binomial(),
     mesh_args = list(xy_cols = c("X", "Y"), cutoff = 25))
   x <- do.call(fit_cv, args)
-  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
   n_s <- vapply(x$models, function(m) m$spde$mesh$n, numeric(1L))
   expect_gt(length(unique(n_s)), 1L)
-  expect_equal(y$data$cv_predicted, x$data$cv_predicted, tolerance = 1e-4)
+  expect_false(anyNA(x$data$cv_predicted))
 
   # the spatial field collapses only in the first fold
   set.seed(1)
@@ -1162,17 +1090,10 @@ test_that("CV with use_initial_fit matches independent fits if meshes or fields 
   args <- list(z ~ 1, mesh = mesh,
     control = sdmTMBcontrol(collapse_spatial_variance = TRUE))
   x <- do.call(fit_cv, args)
-  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
   expect_identical(vapply(x$models, function(m) m$spatial, ""), c("off", "on"))
-  expect_equal(y$fold_loglik, x$fold_loglik, tolerance = 1e-4)
 
-  # and only in a later fold
-  d$fold <- 3 - d$fold
-  x <- do.call(fit_cv, args)
-  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
-  expect_identical(vapply(y$models, function(m) m$spatial, ""), c("on", "off"))
-  expect_equal(y$fold_loglik, x$fold_loglik, tolerance = 1e-4)
-  expect_true(all(y$pdHess))
+  expect_error(do.call(fit_cv, c(args, use_initial_fit = TRUE)),
+    regexp = "use_initial_fit", class = "defunctError")
 })
 
 test_that("CV arguments in `...` are found when passed through a wrapper", {

@@ -167,13 +167,10 @@
 #'   \pkg{tmbstan}. If `TRUE`, Jacobian adjustments are applied to account for
 #'   parameter transformations when priors are applied.
 #' @param control Optimization control options via [sdmTMBcontrol()].
-#' @param previous_fit A previously fitted sdmTMB model to initialize the
-#'   optimization with. Can greatly speed up fitting. Note that the model must
-#'   be set up *exactly* the same way. However, the data and `weights` arguments
-#'   can change, which can be useful for cross-validation.
-#'   Only starting values are used, not any `map` supplied to [sdmTMBcontrol()].
-#'   Ignored if its spatial or spatiotemporal random fields differ from those
-#'   of the model being fit.
+#' @param previous_fit `r lifecycle::badge("defunct")` To start from the
+#'   estimates of a previous model `fit`, use `control = sdmTMBcontrol(start =
+#'   fit$parlist[unique(names(fit$model$par))])`. This selects the estimated
+#'   parameters, leaving out fixed values and random effects.
 #' @param do_fit Fit the model (`TRUE`) or return the processed data without
 #'   fitting (`FALSE`)?
 #' @param experimental A named list for esoteric or in-development options. Here
@@ -686,6 +683,17 @@ sdmTMB <- function(
     )
   }
 
+  if (!is.null(previous_fit)) {
+    lifecycle::deprecate_stop(
+      "1.3.0",
+      "sdmTMB(previous_fit = )",
+      details = paste(
+        "To start from the estimates of a previous model `fit`, use",
+        "`control = sdmTMBcontrol(start = fit$parlist[unique(names(fit$model$par))])`."
+      )
+    )
+  }
+
   assert_that(class(formula) %in% c("formula", "list"))
   assert_that(inherits(data, "data.frame"))
   if (!is.null(time)) assert_that(is.character(time))
@@ -848,7 +856,6 @@ sdmTMB <- function(
 
   if (!is.null(spatial_varying)) assert_that(class(spatial_varying) %in% c("formula", "list"))
   if (!is.null(time_varying)) assert_that(class(time_varying) %in% c("formula", "list"))
-  if (!is.null(previous_fit)) assert_that(identical(class(previous_fit), "sdmTMB"))
   assert_that(is.list(priors))
   priors_custom <- custom_prior_spec(priors)
   assert_that(is.list(.control))
@@ -1446,18 +1453,6 @@ sdmTMB <- function(
 
   if (tmb_data$threshold_func > 0) tmb_map$b_threshold <- NULL
 
-  # `previous_fit` replaces the starting values built above; the user's
-  # `control$start` then applies on top. If the random fields differ (e.g., one
-  # collapsed), the estimates can be poor starting values, so start fresh.
-  if (!is.null(previous_fit) &&
-      !(identical(previous_fit$spatial, spatial_user) &&
-        identical(previous_fit$spatiotemporal, spatiotemporal))) {
-    previous_fit <- NULL
-  }
-  if (!is.null(previous_fit)) {
-    tmb_params <- .previous_params(previous_fit, tmb_params)
-  }
-
   .validate_nonlocal_control(control, nonlocal_parsed)
   for (nm in names(control$start)) {
     cli_inform(c(
@@ -1491,7 +1486,7 @@ sdmTMB <- function(
 
   # Phase 1 runs on the full map and starting values, so user `map` and
   # `start` are respected; the user's `start` values always win
-  if (control$multiphase && is.null(previous_fit) && do_fit) {
+  if (control$multiphase && do_fit) {
     tmb_params <- fit_first_phase(tmb_data, tmb_params, tmb_map,
       profile = control$profile, lower = control$lower, upper = control$upper,
       mesh = if (is_areal) NULL else mesh$mesh, nlminb_control = .control,
@@ -1677,19 +1672,6 @@ check_mesh_rows <- function(mesh, data) {
     ))
   }
   invisible()
-}
-
-# Starting values from `previous_fit`. Parameters with different dimensions
-# (e.g., fields on a different mesh) keep the values in `params`.
-.previous_params <- function(previous_fit, params) {
-  previous <- previous_fit$parlist %||% previous_fit$tmb_params
-  same_size <- vapply(names(params), function(nm) {
-    length(params[[nm]]) == length(previous[[nm]]) &&
-      identical(dim(params[[nm]]), dim(previous[[nm]]))
-  }, logical(1L))
-  reuse <- names(params)[same_size]
-  params[reuse] <- previous[reuse]
-  params
 }
 
 check_bounds <- function(.par, lower, upper) {

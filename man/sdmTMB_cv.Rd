@@ -62,8 +62,8 @@ section below.}
 \item{parallel}{If \code{TRUE} and a \code{\link[future:plan]{future::plan()}} is supplied, will be run in
 parallel.}
 
-\item{use_initial_fit}{Fit the first fold and use those parameter values
-as starting values for subsequent folds? Can be faster with many folds.}
+\item{use_initial_fit}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#defunct}{\figure{lifecycle-defunct.svg}{options: alt='[Defunct]'}}}{\strong{[Defunct]}} Every fold is now fit
+from the default starting values. To speed up fitting, use \code{parallel}.}
 
 \item{save_models}{Logical. If \code{TRUE} (default), the fitted model object for
 each fold is stored in the output. If \code{FALSE}, models are not saved, which

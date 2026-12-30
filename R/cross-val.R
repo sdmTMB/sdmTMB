@@ -116,8 +116,8 @@ ll_sdmTMB <- function(object, withheld_y, withheld_mu) {
 #'   section below.
 #' @param parallel If `TRUE` and a [future::plan()] is supplied, will be run in
 #'   parallel.
-#' @param use_initial_fit Fit the first fold and use those parameter values
-#'   as starting values for subsequent folds? Can be faster with many folds.
+#' @param use_initial_fit `r lifecycle::badge("defunct")` Every fold is now fit
+#'   from the default starting values. To speed up fitting, use `parallel`.
 #' @param save_models Logical. If `TRUE` (default), the fitted model object for
 #'   each fold is stored in the output. If `FALSE`, models are not saved, which
 #'   can substantially reduce memory usage for large datasets or many folds.
@@ -304,6 +304,16 @@ sdmTMB_cv <- function(
     predictive = c("mle-mvn", "mle-eb", "joint"),
     nsim = 100L,
     ...) {
+  if (!isFALSE(use_initial_fit)) {
+    lifecycle::deprecate_stop(
+      "1.3.0",
+      "sdmTMB_cv(use_initial_fit = )",
+      details = paste(
+        "Remove this argument. To speed up cross validation, fit the folds in",
+        "parallel with `future::plan()`."
+      )
+    )
+  }
   if (!lfo && is.null(fold_ids)) {
     if (!is_whole_number(k_folds, min = 2)) {
       cli_abort("`k_folds` must be one whole number >= 2.")
@@ -419,12 +429,13 @@ sdmTMB_cv <- function(
     cli_abort("Please use a character value for 'offset' (indicating the column name) for cross validation.")
   }
 
-  # held-out data get weight of 0 (first fold):
-  fold_weights <- if (lfo) ifelse(fold == 1L, 1, 0) else ifelse(fold == 1L, 0, 1)
-
-  if (use_initial_fit) {
-    # run model on first fold to get starting values:
-
+  fit_func <- function(k) {
+    if (lfo) {
+      fold_weights <- ifelse(fold <= k, 1, 0)
+    } else {
+      # data in kth fold get weight of 0:
+      fold_weights <- ifelse(fold == k, 0, 1)
+    }
     if (!constant_mesh) {
       mesh <- cv_fold_mesh(mesh_args, data, training = fold_weights == 1)
     } else {
@@ -439,45 +450,13 @@ sdmTMB_cv <- function(
     if (is.null(experimental)) experimental <- list()
     experimental[[".cv_fold_weights"]] <- fold_weights
     dot_args$experimental <- experimental
-    .args <- c(list(
-      data = data, formula = formula, time = time, mesh = mesh,
-      weights = user_weights, offset = .offset
+    args <- c(list(
+      data = data, formula = formula, time = time, mesh = mesh, offset = .offset,
+      weights = user_weights
     ), dot_args)
-    fit1 <- do.call(sdmTMB, .args)
-  }
-
-  fit_func <- function(k) {
-    if (lfo) {
-      fold_weights <- ifelse(fold <= k, 1, 0)
-    } else {
-      # data in kth fold get weight of 0:
-      fold_weights <- ifelse(fold == k, 0, 1)
-    }
-    if (k == 1L && use_initial_fit) {
-      object <- fit1
-    } else {
-      if (!constant_mesh) {
-        mesh <- cv_fold_mesh(mesh_args, data, training = fold_weights == 1)
-      } else {
-        mesh <- spde
-      }
-      dot_args <- list(...)
-      dot_args$offset <- NULL
-      dot_args$weights <- NULL
-      dot_args$control <- cv_control(dot_args$control)
-      dot_args$censored_upper <- .censored_upper
-      experimental <- dot_args$experimental
-      if (is.null(experimental)) experimental <- list()
-      experimental[[".cv_fold_weights"]] <- fold_weights
-      dot_args$experimental <- experimental
-      args <- c(list(
-        data = data, formula = formula, time = time, mesh = mesh, offset = .offset,
-        weights = user_weights, previous_fit = if (use_initial_fit) fit1 else NULL
-      ), dot_args)
-      # point to profile_breakpt() once (from the first fold), not for every fold
-      object <- withCallingHandlers(do.call(sdmTMB, args),
-        sdmTMB_breakpt_message = function(cnd) if (k > 1L) invokeRestart("muffleMessage"))
-    }
+    # point to profile_breakpt() once (from the first fold), not for every fold
+    object <- withCallingHandlers(do.call(sdmTMB, args),
+      sdmTMB_breakpt_message = function(cnd) if (k > 1L) invokeRestart("muffleMessage"))
 
     # rows `sdmTMB()` omitted for missing values are not validated
     obj_order <- object$data[["_sdm_order_"]]

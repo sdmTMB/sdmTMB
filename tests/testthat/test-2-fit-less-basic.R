@@ -636,25 +636,18 @@ test_that("Prediction outside fitted coordinates gets warned about #285", {
   expect_warning(p <- predict(fit, newdata = nd), regexp = "coordinates")
 })
 
-test_that("previous_fit starts from the previous estimates", {
+test_that("previous_fit is defunct and `start` replaces it", {
   skip_on_cran()
   fit <- sdmTMB(density ~ depth_scaled, data = pcod_2011, mesh = pcod_mesh_2011,
     family = tweedie())
-  fit2 <- update(fit, previous_fit = fit)
+  expect_error(update(fit, previous_fit = fit), regexp = "sdmTMBcontrol\\(start",
+    class = "defunctError")
+  fit2 <- update(fit, control = sdmTMBcontrol(
+    start = fit$parlist[unique(names(fit$model$par))]))
   expect_equal(logLik(fit2), logLik(fit))
   expect_lte(fit2$model$iterations, 2L)
-})
 
-test_that("previous_fit doesn't change which parameters are estimated", {
-  skip_on_cran()
-  d <- pcod_2011
-  set.seed(1)
-  d$g <- factor(sample(letters[1:8], nrow(d), replace = TRUE))
-  d$z <- d$depth_scaled + stats::rnorm(8)[d$g] + stats::rnorm(nrow(d))
-  fit <- sdmTMB(z ~ depth_scaled, data = d, spatial = "off")
-  # a random intercept is mapped off in `fit`
-  m1 <- sdmTMB(z ~ depth_scaled + (1 | g), data = d, spatial = "off")
-  m2 <- update(m1, previous_fit = fit)
-  expect_identical(names(m2$model$par), names(m1$model$par))
-  expect_equal(logLik(m2), logLik(m1), tolerance = 1e-6)
+  # calls stored by earlier versions can include it
+  fit$call["previous_fit"] <- list(fit2)
+  expect_s3_class(update(fit, do_fit = FALSE), "sdmTMB")
 })
