@@ -39,7 +39,10 @@ make_indices <- function(vec) {
 # return objects for estimation
 # @param f formula object
 # @param data data frame used to build the random effects
-parse_formula <- function(f, data) {
+# @param mf model frame for the random effects; prediction supplies one that
+#   reuses the fitted `predvars` (e.g., for `poly()` or `scale()`)
+parse_formula <- function(f, data,
+                          mf = model.frame(reformulas::subbars(f), data)) {
   b <- reformulas::findbars(f) # find expressions separated by |, NULL if no RE
   bn <- barnames(b) # names of groups
   tn <- termnames(b) # names of terms
@@ -82,7 +85,6 @@ parse_formula <- function(f, data) {
   var_indx_vector <- 0
 
   if (length(bn) > 0) {
-    mf <- model.frame(reformulas::subbars(f), data)
     re_cov_terms <- reformulas::mkReTrms(b, mf,
       drop.unused.levels = TRUE,
       reorder.terms = FALSE, # default is true, reorder based on dec levels

@@ -271,7 +271,11 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
     }
   }
   joint_df <- rbind(data_aligned, nd_aligned)
-  xx <- parse_formula(re_formula_no_response, joint_df)
+  # keep the fitted bases of data-dependent terms such as poly() or scale()
+  fit_terms <- stats::terms(model.frame(
+    reformulas::subbars(re_formula_no_response), object$data))
+  xx <- parse_formula(re_formula_no_response, joint_df,
+    mf = model.frame(fit_terms, joint_df))
   # drop the original data:
   Zt <- xx$re_cov_terms$Zt[, seq(nrow(object$data) + 1, nrow(object$data) + nrow(newdata)), drop = FALSE]
 

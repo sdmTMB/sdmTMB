@@ -826,3 +826,19 @@ test_that("issue breakpt() version of formula doesn't break random effect predic
     xy_cols = c("X", "Y")
   )}, regexp = "year_f")
 })
+
+test_that("random slopes on poly() or scale() terms predict with the fitted basis", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(g = factor(rep(letters[1:8], each = 40)), x = rnorm(320, 3, 2))
+  b <- rnorm(8, 0, 1.5)
+  d$y <- 1 + b[d$g] * (d$x - 3) + rnorm(320, 0, 0.3)
+  for (f in list(y ~ 1 + (1 + scale(x) | g), y ~ 1 + (0 + poly(x, 2) | g))) {
+    fit <- suppressWarnings(sdmTMB(f, data = d, spatial = "off"))
+    eta <- fit$tmb_obj$report(fit$last.par.best)$eta_i[, 1]
+    i <- which(d$x > 4)
+    expect_equal(predict(fit)$est, eta)
+    expect_equal(predict(fit, newdata = d[i, ])$est, eta[i])
+    expect_equal(predict(fit, newdata = d[i[1], ])$est, eta[i[1]])
+  }
+})

@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* Fix `predict()` for random slopes on data-dependent terms such as
+  `(1 + scale(x) | g)` or `(1 + poly(x, 2) | g)`. The term was recomputed from
+  the fitted and new data combined, so predictions, and anything based on them
+  such as `residuals()` and `get_index()`, could be wrong and depended on which
+  rows were in `newdata`. Fitting was not affected.
+
 * Fix `update()` pairing `weights` and `censored_upper` with the wrong rows if
   the model had omitted rows with missing values. This also affected
   `compare_deviance()` when it refit such a model.
