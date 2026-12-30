@@ -2,6 +2,9 @@
 
 * Fix several more problems in `sdmTMB_cv()`:
 
+  * `use_initial_fit = TRUE` with `mesh_args` reused the mesh of the first fold
+    for all folds instead of building one per fold as documented.
+
   * `use_initial_fit = TRUE` with
     `sdmTMBcontrol(collapse_spatial_variance = TRUE)` could omit a random field
     from later folds if it had collapsed in the first fold. `previous_fit` in

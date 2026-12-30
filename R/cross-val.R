@@ -430,17 +430,7 @@ sdmTMB_cv <- function(
     # run model on first fold to get starting values:
 
     if (!constant_mesh) {
-      if (lfo) {
-        dat_fit <- data[data$cv_fold == 1L, , drop = FALSE]
-      } else {
-        dat_fit <- data[data$cv_fold != 1L, , drop = FALSE]
-      }
-      # Create mesh on training data, then update with full data
-      mesh_args[["data"]] <- dat_fit
-      mesh_train <- do.call(make_mesh, mesh_args)
-      mesh_args[["data"]] <- data
-      mesh_args[["mesh"]] <- mesh_train$mesh
-      mesh <- make_mesh_quietly(mesh_args)
+      mesh <- cv_fold_mesh(mesh_args, data, training = fold_weights == 1)
     } else {
       mesh <- spde
     }
@@ -471,17 +461,7 @@ sdmTMB_cv <- function(
       object <- fit1
     } else {
       if (!constant_mesh) {
-        if (lfo) {
-          dat_fit <- data[data$cv_fold <= k, , drop = FALSE]
-        } else {
-          dat_fit <- data[data$cv_fold != k, , drop = FALSE]
-        }
-        # Create mesh on training data, then update with full data
-        mesh_args[["data"]] <- dat_fit
-        mesh_train <- do.call(make_mesh, mesh_args)
-        mesh_args[["data"]] <- data
-        mesh_args[["mesh"]] <- mesh_train$mesh
-        mesh <- make_mesh_quietly(mesh_args)
+        mesh <- cv_fold_mesh(mesh_args, data, training = fold_weights == 1)
       } else {
         mesh <- spde
       }
@@ -917,6 +897,15 @@ cv_to_waywiser <- function(object,
   points <- sf::st_transform(points, utm_crs)
 
   points
+}
+
+# Create mesh on training data, then update with full data
+cv_fold_mesh <- function(mesh_args, data, training) {
+  mesh_args[["data"]] <- data[training, , drop = FALSE]
+  mesh_train <- do.call(make_mesh, mesh_args)
+  mesh_args[["data"]] <- data
+  mesh_args[["mesh"]] <- mesh_train$mesh
+  make_mesh_quietly(mesh_args)
 }
 
 # held-out points can fall outside a mesh built on the training data; that's

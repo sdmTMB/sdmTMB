@@ -1106,3 +1106,51 @@ test_that("Cross validation works without a mesh", {
     regexp = "mesh"
   )
 })
+
+test_that("CV with use_initial_fit matches independent fits if meshes or fields differ by fold", {
+  skip_on_cran()
+
+  d <- pcod_2011
+  d$fold <- rep(1:3, length.out = nrow(d))
+  fit_cv <- function(...) {
+    sdmTMB_cv(
+      data = d,
+      fold_ids = "fold",
+      spatiotemporal = "off",
+      predictive = "mle-eb",
+      parallel = FALSE,
+      ...
+    )
+  }
+
+  # a mesh per fold, with differing numbers of vertices
+  args <- list(present ~ depth_scaled, family = binomial(),
+    mesh_args = list(xy_cols = c("X", "Y"), cutoff = 25))
+  x <- do.call(fit_cv, args)
+  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
+  n_s <- vapply(x$models, function(m) m$spde$mesh$n, numeric(1L))
+  expect_gt(length(unique(n_s)), 1L)
+  expect_equal(y$data$cv_predicted, x$data$cv_predicted, tolerance = 1e-4)
+
+  # the spatial field collapses only in the first fold
+  set.seed(1)
+  mesh <- make_mesh(d, c("X", "Y"), cutoff = 25)
+  d$z <- stats::rnorm(nrow(d), sd = 0.3)
+  signal <- sin(d$X / 15) + cos(d$Y / 15)
+  d$z[d$fold == 1] <- d$z[d$fold == 1] + 2 * signal[d$fold == 1]
+  d$fold[d$fold == 3] <- 2
+  args <- list(z ~ 1, mesh = mesh,
+    control = sdmTMBcontrol(collapse_spatial_variance = TRUE))
+  x <- do.call(fit_cv, args)
+  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
+  expect_identical(vapply(x$models, function(m) m$spatial, ""), c("off", "on"))
+  expect_equal(y$fold_loglik, x$fold_loglik, tolerance = 1e-4)
+
+  # and only in a later fold
+  d$fold <- 3 - d$fold
+  x <- do.call(fit_cv, args)
+  y <- do.call(fit_cv, c(args, use_initial_fit = TRUE))
+  expect_identical(vapply(y$models, function(m) m$spatial, ""), c("on", "off"))
+  expect_equal(y$fold_loglik, x$fold_loglik, tolerance = 1e-4)
+  expect_true(all(y$pdHess))
+})
