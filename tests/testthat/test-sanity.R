@@ -58,7 +58,8 @@ test_that("sanity() allows an nlminb limit in all_ok only if all other checks pa
     sdmTMB(density ~ 1, data = pcod_2011, mesh = pcod_mesh_2011, family = tweedie(),
       control = sdmTMBcontrol(iter.max = 31, newton_loops = newton_loops))
   }
-  expect_false(sanity(fit_limited(0), silent = TRUE)$all_ok)
+  expect_warning(fit <- fit_limited(0), regexp = "may not have converged")
+  expect_false(sanity(fit, silent = TRUE)$all_ok)
 
   fit <- fit_limited(2)
   expect_identical(fit$model$convergence, 1L)
