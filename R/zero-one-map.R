@@ -5,7 +5,7 @@
 #' observations can drive the corresponding factor-coded coefficient to `-Inf`,
 #' causing convergence problems. In delta/hurdle and binomial or beta-binomial
 #' models, an all-positive or all-success level can similarly drive the
-#' encounter coefficient to `+Inf`. Tweedie will have the same issue with all zeros.This helper returns `map` and `start` lists
+#' encounter coefficient to `+Inf`. Tweedie will have the same issue with all zeros. This helper returns `map` and `start` lists
 #' suitable for passing through [sdmTMBcontrol()] to fix those problem
 #' coefficients at large positive/negative values. This mirrors an approach
 #' taken in \pkg{VAST}.

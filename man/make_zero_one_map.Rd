@@ -49,7 +49,7 @@ stratum, region-by-year interaction, or any other factor level) with all-zero
 observations can drive the corresponding factor-coded coefficient to \code{-Inf},
 causing convergence problems. In delta/hurdle and binomial or beta-binomial
 models, an all-positive or all-success level can similarly drive the
-encounter coefficient to \code{+Inf}. Tweedie will have the same issue with all zeros.This helper returns \code{map} and \code{start} lists
+encounter coefficient to \code{+Inf}. Tweedie will have the same issue with all zeros. This helper returns \code{map} and \code{start} lists
 suitable for passing through \code{\link[=sdmTMBcontrol]{sdmTMBcontrol()}} to fix those problem
 coefficients at large positive/negative values. This mirrors an approach
 taken in \pkg{VAST}.
