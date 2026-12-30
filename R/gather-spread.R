@@ -48,10 +48,10 @@ spread_sims <- function(object, nsim = 200) {
   tmb_sd <- sd_report_joint(object)
   samps <- draw_joint_pars(object, tmb_sd, n_sims)
   # rows of `samps` follow `last.par.best`; keep the fixed effects, including
-  # those REML integrates out
+  # those REML or `control$profile` integrates out
   pn <- names(object$tmb_obj$env$last.par.best)
   keep <- !seq_along(pn) %in% object$tmb_obj$env$random |
-    (object$reml & pn %in% c("b_j", "bs"))
+    pn %in% c("b_j", "bs")
   samps <- samps[keep, , drop = FALSE]
   pn <- pn[keep]
   # tidy() lists the b_j terms first, then any threshold and smoother terms

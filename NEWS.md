@@ -1,5 +1,8 @@
 # sdmTMB (development version)
 
+* Fix `spread_sims()` and `gather_sims()` omitting the fixed effects for models
+  fit with `sdmTMBcontrol(profile = )`.
+
 * `simulate()` with `newdata` now labels its output as on the response scale.
   It was labelled with the model's link, so `get_range_edge()` silently
   exponentiated the simulated values and `get_index_sims()` did so without its

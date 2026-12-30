@@ -416,3 +416,13 @@ test_that("spread_sims() uses each field's own range and SD", {
     tolerance = 0.1)
   expect_false(any(grepl("ln_tau", names(x))))
 })
+
+test_that("spread_sims() keeps fixed effects integrated out by `profile`", {
+  skip_on_cran()
+  m <- sdmTMB(density ~ depth_scaled, data = pcod_2011, mesh = pcod_mesh_2011,
+    family = tweedie(), control = sdmTMBcontrol(profile = "b_j"))
+  set.seed(1)
+  x <- spread_sims(m, nsim = 2000)
+  expect_equal(unname(sapply(x[c("X.Intercept.", "depth_scaled")], sd)),
+    tidy(m)$std.error, tolerance = 0.1)
+})
