@@ -488,6 +488,12 @@ update.sdmTMB <- function(object, formula., ..., evaluate = TRUE) {
   # if data is not provided, use the original data
   if (!"data" %in% names(new_args)) {
     call$data <- object$data
+    # The stored data lack any rows omitted for missing values, so use the
+    # matching stored inputs rather than re-evaluating the original arguments
+    row_inputs <- Filter(Negate(is.null), object$row_inputs)
+    for (nm in setdiff(names(row_inputs), names(new_args))) {
+      call[[nm]] <- row_inputs[[nm]]
+    }
   }
 
   # keep the fitted controls unless `control` is replaced

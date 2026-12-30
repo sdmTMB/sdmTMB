@@ -1,5 +1,9 @@
 # sdmTMB (development version)
 
+* Fix `update()` pairing `weights` and `censored_upper` with the wrong rows if
+  the model had omitted rows with missing values. This also affected
+  `compare_deviance()` when it refit such a model.
+
 * `sdmTMB()` now errors if `weights` doesn't have one value per row of `data`.
   Previously, extra values were silently ignored, so weights created before
   filtering `data` were paired with the wrong observations.

@@ -732,6 +732,8 @@ sdmTMB <- function(
     }
     if (!mesh_missing) mesh <- .subset_mesh_rows(mesh, rows, n)
   }
+  # As supplied, for update(): aligned with the stored `data`
+  row_inputs <- list(weights = weights, offset = offset, censored_upper = censored_upper)
   data <- droplevels(data) # if data was subset, strips absent factors
   # Drop columns that older versions of sdmTMB and predict() added, in case the
   # data came from an earlier fit or prediction
@@ -1501,6 +1503,7 @@ sdmTMB <- function(
     list(
       data = data,
       offset = offset,
+      row_inputs = row_inputs,
       spde = mesh,
       formula = original_formula,
       dispformula = dispformula,

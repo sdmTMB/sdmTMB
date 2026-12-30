@@ -148,3 +148,26 @@ test_that("more sigma methods work", {
   )
   expect_equal(sigma(fit), 1)
 })
+
+test_that("update() keeps weights and offset aligned after omitting NA rows", {
+  skip_on_cran()
+  d <- pcod_2011
+  d$x <- d$depth_scaled
+  d$x[c(3, 50, 200)] <- NA
+  set.seed(1)
+  w <- runif(nrow(d), 0.1, 5)
+  off <- rnorm(nrow(d))
+  fit <- sdmTMB(density ~ x, data = d, spatial = "off", family = tweedie(),
+    weights = w, offset = off)
+  fit_u <- update(fit)
+  expect_equal(fit_u$tmb_data$weights_i, w[-c(3, 50, 200)])
+  expect_equal(fit_u$tmb_data$offset_i, off[-c(3, 50, 200)])
+  expect_equal(logLik(fit_u), logLik(fit), tolerance = 1e-6)
+
+  # new values still win
+  w1 <- rep(1, nrow(fit$data))
+  expect_equal(update(fit, weights = w1, do_fit = FALSE)$tmb_data$weights_i, w1)
+  # and the original arguments still apply to new data
+  fit_d <- update(fit, data = d, do_fit = FALSE)
+  expect_equal(fit_d$tmb_data$weights_i, w[-c(3, 50, 200)])
+})
