@@ -171,6 +171,7 @@
 #'   estimates of a previous model `fit`, use `control = sdmTMBcontrol(start =
 #'   fit$parlist[unique(names(fit$model$par))])`. This selects the estimated
 #'   parameters, leaving out fixed values and random effects.
+#'   Include any other control settings, such as `map`, in the same call.
 #' @param do_fit Fit the model (`TRUE`) or return the processed data without
 #'   fitting (`FALSE`)?
 #' @param experimental A named list for esoteric or in-development options. Here

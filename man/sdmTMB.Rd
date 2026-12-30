@@ -222,7 +222,8 @@ parameter transformations when priors are applied.}
 
 \item{previous_fit}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#defunct}{\figure{lifecycle-defunct.svg}{options: alt='[Defunct]'}}}{\strong{[Defunct]}} To start from the
 estimates of a previous model \code{fit}, use \code{control = sdmTMBcontrol(start = fit$parlist[unique(names(fit$model$par))])}. This selects the estimated
-parameters, leaving out fixed values and random effects.}
+parameters, leaving out fixed values and random effects.
+Include any other control settings, such as \code{map}, in the same call.}
 
 \item{do_fit}{Fit the model (\code{TRUE}) or return the processed data without
 fitting (\code{FALSE})?}
