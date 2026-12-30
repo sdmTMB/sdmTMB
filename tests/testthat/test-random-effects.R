@@ -874,5 +874,12 @@ test_that("predict() errors for NA random effect groups and new slope levels", {
   fit <- suppressWarnings(sdmTMB(y ~ 1 + (0 + f | g), data = d, spatial = "off"))
   nd <- d[1:3, ]
   nd$f <- factor(c("u", "v", "w"))
-  expect_error(predict(fit, newdata = nd), regexp = "factor levels")
+  expect_error(predict(fit, newdata = nd), regexp = "levels that weren't")
+  nd$f <- as.character(nd$f)
+  expect_error(predict(fit, newdata = nd), regexp = "levels that weren't")
+  # as with a character covariate
+  d$f <- as.character(d$f)
+  fit <- suppressWarnings(sdmTMB(y ~ 1 + (0 + f | g), data = d, spatial = "off"))
+  expect_error(predict(fit, newdata = nd), regexp = "levels that weren't")
+  expect_equal(predict(fit, newdata = d[1, ])$est, predict(fit)$est[1])
 })

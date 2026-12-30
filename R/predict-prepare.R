@@ -262,6 +262,11 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
   data_aligned[names(fit_groups)] <- fit_groups
   nd_aligned <- newdata[, common_cols, drop = FALSE]
   for (col_name in common_cols) {
+    x <- data_aligned[[col_name]]
+    if (!col_name %in% names(levels_fit) && (is.factor(x) || is.character(x)) &&
+        !all(as.character(nd_aligned[[col_name]]) %in% as.character(x))) {
+      cli_abort("Column {.field {col_name}} in `newdata` has levels that weren't in the fitted data.")
+    }
     if (is.factor(data_aligned[[col_name]]) && is.factor(nd_aligned[[col_name]])) {
       nd_aligned[[col_name]] <- factor(
         as.character(nd_aligned[[col_name]]),
@@ -271,9 +276,6 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
           levels(data_aligned[[col_name]])
         }
       )
-      if (anyNA(nd_aligned[[col_name]])) {
-        cli_abort("Column {.field {col_name}} in `newdata` has factor levels that weren't in the fitted data.")
-      }
     }
   }
   joint_df <- rbind(data_aligned, nd_aligned)
