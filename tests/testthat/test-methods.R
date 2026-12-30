@@ -171,3 +171,16 @@ test_that("update() keeps weights and offset aligned after omitting NA rows", {
   fit_d <- update(fit, data = d, do_fit = FALSE)
   expect_equal(fit_d$tmb_data$weights_i, w[-c(3, 50, 200)])
 })
+
+test_that("ranef() labels multiple random slopes correctly", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(g = factor(rep(letters[1:8], each = 40)),
+    z = rnorm(320), a = rnorm(320))
+  d$y <- rnorm(8, 0, 0.4)[d$g] * d$z + rnorm(8, 0, 2)[d$g] * d$a + rnorm(320, 0, 0.3)
+  fit <- suppressWarnings(sdmTMB(y ~ 1 + (1 + z + a | g), data = d, spatial = "off"))
+  x <- ranef(fit)[[1]]$g
+  td <- tidy(fit, "ran_vals")
+  expect_equal(names(x), c("(Intercept)", "z", "a"))
+  for (i in names(x)) expect_equal(x[[i]], td$estimate[td$term == i])
+})

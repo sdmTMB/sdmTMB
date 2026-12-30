@@ -1,5 +1,9 @@
 # sdmTMB (development version)
 
+* Fix `ranef()` swapping the names of random slopes if a term had more than one
+  slope and they weren't in alphabetical order (e.g., `(1 + z + a | g)`).
+  `tidy(fit, "ran_vals")` was not affected.
+
 * `predict()` now errors if a random effect grouping column in `newdata` has
   missing values. Previously, those rows silently got the random effect of the
   first level, which also affected `get_index()`. Use `re_form_iid = NA` to

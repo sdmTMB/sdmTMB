@@ -215,7 +215,7 @@ ranef.sdmTMB <- function(object, ...) {
       sub <- sub[, c("group_name", "term", "estimate")]
       if (nrow(sub) > 0) {
         # convert long to wide, storing just estimates
-        split_data <- split(sub$estimate, sub$term)
+        split_data <- split(sub$estimate, factor(sub$term, levels = unique(sub$term)))
         wide_df <- as.data.frame(split_data) # Convert to wide format
         names(wide_df) <- unique(sub$term) # rename, fix .X issue
         rownames(wide_df) <- level_ids # add rownames, like lmer does
