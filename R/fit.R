@@ -698,6 +698,9 @@ sdmTMB <- function(
   if (!inherits(dispformula, "formula") || length(dispformula) != 2L) {
     cli_abort("`dispformula` must be a one-sided formula such as `~ 1`.")
   }
+  if (!is.null(weights) && length(weights) != nrow(data)) {
+    cli_abort("`weights` must have one value per row of `data` ({nrow(data)}), not {length(weights)}.")
+  }
   censored_upper <- .censored_upper_arg(censored_upper, data)
   # The unfiltered row inputs, for the refit after collapsing spatial fields
   refit_inputs <- list(data = data, mesh = if (!mesh_missing) mesh, weights = weights,

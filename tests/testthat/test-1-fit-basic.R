@@ -261,3 +261,11 @@ test_that("spatial and spatiotemporal fields default to off without a mesh", {
     regexp = "mesh"
   )
 })
+
+test_that("weights must have one value per row of data", {
+  n <- nrow(pcod_2011)
+  for (w in list(2, rep(1, n - 1), rep(1, n + 1))) {
+    expect_error(sdmTMB(density ~ 1, data = pcod_2011, spatial = "off",
+      family = tweedie(), weights = w, do_fit = FALSE), regexp = "weights")
+  }
+})

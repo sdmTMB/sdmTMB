@@ -1,5 +1,9 @@
 # sdmTMB (development version)
 
+* `sdmTMB()` now errors if `weights` doesn't have one value per row of `data`.
+  Previously, extra values were silently ignored, so weights created before
+  filtering `data` were paired with the wrong observations.
+
 * `sdmTMB()` now errors if the coordinates in `mesh` don't match those in
   `data`. Previously, if the rows of `data` were reordered after calling
   `make_mesh()`, observations were silently paired with the wrong mesh
