@@ -1,106 +1,75 @@
 # sdmTMB (development version)
 
-* Fix `spread_sims()` and `gather_sims()` omitting the fixed effects for models
-  fit with `sdmTMBcontrol(profile = )`.
+* Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh locations
+  if `mesh` and `time` were supplied, folds were random (no `fold_ids`), and
+  the data weren't sorted by time. **Rerun affected cross-validations.** This
+  affects all versions since at least 0.3.0. #564
 
-* `simulate()` with `newdata` now labels its output as on the response scale.
-  It was labelled with the model's link, so `get_range_edge()` silently
-  exponentiated the simulated values and `get_index_sims()` did so without its
-  usual warning. `get_index_sims()` now errors for any response-scale values
-  unless given a natural-space `agg_function` (and `area_function` if areas
-  aren't all 1). **`get_index_sims(log(x))` with simulated values `x` now
-  errors too**; set `attr(x, "link") <- "log"` on the logged values first.
-
-* Fix `vcov()` returning an empty matrix for models fit with `reml = TRUE` or
-  `sdmTMBcontrol(profile = )`. `effects::Effect()` now works with these models.
-
-* `confint()` now has a `model` argument for delta models. Previously,
-  `confint(fit, model = 2)` silently returned intervals for the first component.
-  `parm`, which was ignored, now selects parameters.
-
-* Fix `spread_sims()` and `gather_sims()` with `share_range = FALSE`: `sigma_E`
-  was calculated with the spatial range. The spatiotemporal range is now
-  included as `range_spatiotemporal`. With more than one spatially varying
-  coefficient, all of their SDs are now included, with names such as
-  `sigma_Z_depth`; previously, only the first was converted to an SD.
-
-* Fix `ranef()` swapping the names of random slopes if a term had more than one
-  slope and they weren't in alphabetical order (e.g., `(1 + z + a | g)`).
-  `tidy(fit, "ran_vals")` was not affected.
-
-* `predict()` now errors if a random effect grouping column in `newdata` has
-  missing values. Previously, those rows silently got the random effect of the
-  first level, which also affected `get_index()`. Use `re_form_iid = NA` to
-  exclude random effects. Similarly, a new level of a factor used as a random
-  slope is now an error instead of being treated as the first level.
+* `sdmTMB()` now errors if the coordinates in `mesh` don't match `data` (e.g.,
+  rows reordered after `make_mesh()`) or if `weights` doesn't have one value
+  per row. Previously, observations were silently mismatched. **Refit any
+  models that now give these errors.**
 
 * Fix `predict()` for random slopes on data-dependent terms such as
-  `(1 + scale(x) | g)` or `(1 + poly(x, 2) | g)`. The term was recomputed from
-  the fitted and new data combined, so predictions, and anything based on them
-  such as `residuals()` and `get_index()`, could be wrong and depended on which
-  rows were in `newdata`. Fitting was not affected.
+  `(1 + scale(x) | g)` or `(1 + poly(x, 2) | g)`. Predictions, residuals, and
+  indexes could be wrong; fitting was not affected.
 
-* Fix `update()` pairing `weights` and `censored_upper` with the wrong rows if
-  the model had omitted rows with missing values. This also affected
-  `compare_deviance()` when it refit such a model.
+* `predict()` now errors for missing values in random effect grouping columns
+  and for new levels of factor random slopes. Previously, these silently used
+  the first level. Use `re_form_iid = NA` to exclude random effects.
 
-* `sdmTMB()` now errors if `weights` doesn't have one value per row of `data`.
-  Previously, extra values were silently ignored, so weights created before
-  filtering `data` were paired with the wrong observations.
+* Fix `update()` and `compare_deviance()` pairing `weights` and
+  `censored_upper` with the wrong rows if rows with missing values had been
+  omitted.
 
-* `sdmTMB()` now errors if the coordinates in `mesh` don't match those in
-  `data`. Previously, if the rows of `data` were reordered after calling
-  `make_mesh()`, observations were silently paired with the wrong mesh
-  locations. This includes `update()` with reordered `data`. **Refit any models
-  that now give this error.**
+* Fix `ranef()` swapping the names of multiple random slopes in a term if they
+  weren't in alphabetical order. `tidy(fit, "ran_vals")` was not affected.
 
-* Fix several more problems in `sdmTMB_cv()`:
+* Fix `spread_sims()` and `gather_sims()`: `sigma_E` was wrong with
+  `share_range = FALSE`, only the first spatially varying coefficient SD was
+  correct, and fixed effects were missing with `sdmTMBcontrol(profile = )`.
+  Output now includes `range_spatiotemporal` and SDs named like
+  `sigma_Z_depth`.
 
-  * `cv_deviance_resid` was always 0 since version 1.2.0, because held-out
-    rows have a weight of 0 while fitting.
+* `simulate()` with `newdata` now labels its output as response scale.
+  Previously, `get_range_edge()` and `get_index_sims()` exponentiated these
+  values. `get_index_sims()` now errors for response-scale values unless given
+  a natural-space `agg_function` (and `area_function` if areas aren't all 1).
+  **For logged simulations, `get_index_sims(log(x))` now needs
+  `attr(x, "link") <- "log"` set on the logged values.**
 
-  * `use_initial_fit = TRUE` with `mesh_args` reused the mesh of the first fold
-    for all folds instead of building one per fold as documented.
+* `confint()` gains a `model` argument for delta models and now respects
+  `parm`. Previously, both were silently ignored.
 
-  * `use_initial_fit = TRUE` with
-    `sdmTMBcontrol(collapse_spatial_variance = TRUE)` could omit a random field
-    from later folds if it had collapsed in the first fold. `previous_fit` in
-    `sdmTMB()` now only supplies starting values and no longer changes which
-    parameters are estimated. A `map` from the previous fit's
-    `sdmTMBcontrol()` must be supplied again. `previous_fit` is ignored if its
-    random fields differ from those of the model being fit.
+* Fix `vcov()` returning an empty matrix with `reml = TRUE` or
+  `sdmTMBcontrol(profile = )`. `effects::Effect()` now works with these models.
 
-  * `weights` and `censored_upper` passed through the `...` of a wrapper
-    function could silently pick up a different object with the same name in
-    the wrapper, or not be found.
+* Other `sdmTMB_cv()` changes:
 
-  * `fold_ids` can now have any labels. IDs other than 1, 2, ..., K usually
-    caused an error but could silently leave data out of the results of models
-    with `nonlocal_formula`. A column named `cv_fold` can now be used, and
-    `sdmTMB_stacking()` accepts any labels.
+  * Random folds are now balanced across time steps. **The same seed now gives
+    different folds**; supply `fold_ids` to reproduce earlier ones.
 
-  * Random folds are now balanced across as well as within time steps.
-    Previously, low-numbered folds got the extra rows of every time step, so
-    folds could differ greatly in size or be empty if there were few rows per
-    time step. **The same seed now gives different folds than before**; supply
-    `fold_ids` to reproduce earlier folds.
+  * Fix `cv_deviance_resid` always being 0 since version 1.2.0.
 
-  * `k_folds = 1`, folds without any rows to validate, `lfo_forecast = 0`,
-    fractional numbers of folds or time steps, and missing values in the time
-    column are now errors. With `k_folds = 1` the model was fit to no data
-    (or scored on the data it was fit to if `use_initial_fit = TRUE`).
+  * Fix `use_initial_fit = TRUE` reusing the first fold's mesh with
+    `mesh_args`, and possibly omitting random fields from later folds with
+    `collapse_spatial_variance = TRUE`.
 
-  * `predictive = "joint"` now returns `NA` with a warning for a fold whose
-    joint precision matrix isn't positive definite instead of stopping.
+  * Fix `weights` and `censored_upper` being mismatched or not found when
+    passed through the `...` of a wrapper function.
 
-* Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh
-  locations when `mesh` and `time` were supplied, folds were assigned randomly
-  (no `fold_ids`), and the data were not sorted by time. This affected
-  cross-validation of models with random fields or other terms that use the
-  mesh, in all versions since at least 0.3.0. If `is.unsorted(data$year)` (or
-  your time column) is `TRUE`, rerun affected cross-validations. Results from
-  data sorted by time, or using `mesh_args`, `fold_ids`, or `lfo = TRUE`, were
-  not affected. #564
+  * `fold_ids` can have any labels, including in `sdmTMB_stacking()`, and
+    `data` can have a column named `cv_fold`.
+
+  * Invalid fold setups, such as `k_folds = 1`, folds with no rows to validate,
+    or missing time values, are now errors.
+
+  * `predictive = "joint"` returns `NA` with a warning, instead of stopping, if
+    a fold's joint precision matrix isn't positive definite.
+
+* `previous_fit` in `sdmTMB()` now only supplies starting values. Supply any
+  `map` again via `sdmTMBcontrol()`. `previous_fit` is ignored if its random
+  fields differ from those of the model being fit.
 
 * `sanity()` now returns `all_ok = TRUE` if `nlminb()` reached its iteration or
   evaluation limit but all other checks pass, since the Newton updates that
