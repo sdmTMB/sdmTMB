@@ -359,13 +359,7 @@ sdmTMB_cv <- function(
         data$cv_fold[data[[time]] == t_validate[t]] <- lfo_validations - t + 1 + lfo_forecast
       }
     } else {
-      dd <- lapply(split(data, data[[time]]), function(x) {
-        x$cv_fold <- sample(rep(seq(1L, k_folds), length.out = nrow(x)), size = nrow(x))
-        x
-      })
-      data <- do.call(rbind, dd)
-      # restore the original row order to match `mesh`
-      data <- data[order(data[["_sdm_order_"]]), , drop = FALSE]
+      data$cv_fold <- cv_random_folds(data[[time]], k_folds)
     }
   } else {
     # fold_ids passed in; can be a vector, or a named column in `data`
@@ -632,6 +626,17 @@ sdmTMB_cv <- function(
 
 is_whole_number <- function(x, min = 1) {
   is.numeric(x) && length(x) == 1L && is.finite(x) && x >= min && x == floor(x)
+}
+
+# Random folds stratified by time. Shuffles the time steps and the rows within
+# them, then deals folds out in a repeating sequence, so fold sizes differ by at
+# most 1 within each time step and overall.
+cv_random_folds <- function(time, k_folds) {
+  u <- stats::runif(length(time))
+  fold <- integer(length(time))
+  # `ave()` gives each time step one random value (its mean) to sort by
+  fold[order(stats::ave(u, time), u)] <- rep_len(sample.int(k_folds), length(time))
+  fold
 }
 
 # CV scoring doesn't need the joint precision; skip it unless the user

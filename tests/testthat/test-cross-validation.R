@@ -489,25 +489,25 @@ test_that("Delta model cross validation works", {
   skip_on_cran()
   skip_on_ci()
   set.seed(1)
+  n <- nrow(pcod_2011)
+  folds <- sample(rep(1:2, length.out = n))
   out_tw <- sdmTMB_cv(
     density ~ depth_scaled,
     data = pcod_2011, mesh = pcod_mesh_2011, spatial = "off",
-    family = tweedie(), k_folds = 2
+    family = tweedie(), fold_ids = folds
   )
-  set.seed(1)
   out_dg <- sdmTMB_cv(
     density ~ depth_scaled,
     data = pcod_2011, mesh = pcod_mesh_2011, spatial = "off",
-    family = delta_gamma(), k_folds = 2
+    family = delta_gamma(), fold_ids = folds
   )
   diff_ll <- out_tw$sum_loglik - out_dg$sum_loglik
   expect_equal(round(diff_ll, 4), round(-19.8025, 4))
 
-  set.seed(1)
   out_dpg <- sdmTMB_cv(
     density ~ depth_scaled,
     data = pcod_2011, mesh = pcod_mesh_2011, spatial = "off",
-    family = delta_gamma(type = "poisson-link"), k_folds = 2
+    family = delta_gamma(type = "poisson-link"), fold_ids = folds
   )
   diff_ll <- out_dpg$sum_loglik - out_dg$sum_loglik
   expect_equal(round(diff_ll, 4), round(-4.5477, 4))
@@ -1228,6 +1228,23 @@ test_that("CV works with any fold labels", {
   expect_error(fit_cv(rep(1, nrow(d))), "at least two folds")
   d$present[id == 2] <- NA
   expect_error(fit_cv(id, data = d), "no rows")
+})
+
+test_that("Random CV folds are balanced within and across time steps", {
+  set.seed(1)
+  for (n in c(1, 3, 8, 10)) {
+    time <- sample(rep(seq_len(20), each = n))
+    fold <- cv_random_folds(time, k_folds = 8)
+    expect_lte(diff(range(table(factor(fold, levels = 1:8)))), 1)
+    within <- table(time, factor(fold, levels = 1:8))
+    expect_true(all(apply(within, 1, function(x) diff(range(x))) <= 1))
+  }
+  # with one row per time step, groupings should still vary and not only labels
+  together <- replicate(50, {
+    fold <- cv_random_folds(1:24, k_folds = 4)
+    fold[1] == fold[5]
+  })
+  expect_true(any(together) && !all(together))
 })
 
 test_that("CV fold arguments are validated", {

@@ -25,6 +25,12 @@
     with `nonlocal_formula`. A column named `cv_fold` can now be used, and
     `sdmTMB_stacking()` accepts any labels.
 
+  * Random folds are now balanced across as well as within time steps.
+    Previously, low-numbered folds got the extra rows of every time step, so
+    folds could differ greatly in size or be empty if there were few rows per
+    time step. **The same seed now gives different folds than before**; supply
+    `fold_ids` to reproduce earlier folds.
+
   * `k_folds = 1`, folds without any rows to validate, `lfo_forecast = 0`,
     fractional numbers of folds or time steps, and missing values in the time
     column are now errors. With `k_folds = 1` the model was fit to no data
