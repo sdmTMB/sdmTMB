@@ -203,13 +203,12 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
   if (sum(object$tmb_data$n_re_groups) == 0 || !isFALSE(req$pop_pred_iid)) {
     return(list(Zt_list = list(), new_re = list()))
   }
-  re_formula_no_response <- stats::formula(
-    stats::delete.response(
-      stats::terms(remove_s_and_t2(object$smoothers$formula_no_sm))
-    )
-  )
+  # only the random effect terms, e.g., `~ (1 | g)`
+  f <- object$smoothers$formula_no_sm
+  bars <- vapply(reformulas::findbars(f), safe_deparse, character(1L))
+  re_formula <- stats::reformulate(paste0("(", bars, ")"), env = environment(f))
   # factor level checks:
-  RE_names <- barnames(reformulas::findbars(re_formula_no_response))
+  RE_names <- barnames(reformulas::findbars(re_formula))
   missing_RE_names <- setdiff(RE_names, names(newdata))
   if (length(missing_RE_names) > 0) {
     cli_abort(c(
@@ -217,7 +216,7 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
       "i" = "Use `re_form_iid = NA` or `re_form_iid = ~0` to exclude random effects in prediction."
     ))
   }
-  re_vars <- intersect(all.vars(re_formula_no_response), names(newdata))
+  re_vars <- intersect(all.vars(re_formula), names(newdata))
   has_na <- re_vars[vapply(newdata[re_vars], anyNA, logical(1L))]
   if (length(has_na)) {
     cli_abort(c(
@@ -279,9 +278,8 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
   }
   joint_df <- rbind(data_aligned, nd_aligned)
   # keep the fitted bases of data-dependent terms such as poly() or scale()
-  fit_terms <- stats::terms(model.frame(
-    reformulas::subbars(re_formula_no_response), object$data))
-  xx <- parse_formula(re_formula_no_response, joint_df,
+  fit_terms <- stats::terms(model.frame(reformulas::subbars(re_formula), object$data))
+  xx <- parse_formula(re_formula, joint_df,
     mf = model.frame(fit_terms, joint_df))
   # drop the original data:
   Zt <- xx$re_cov_terms$Zt[, seq(nrow(object$data) + 1, nrow(object$data) + nrow(newdata)), drop = FALSE]

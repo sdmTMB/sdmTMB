@@ -861,6 +861,15 @@ test_that("predict() errors for NA random effect groups and new slope levels", {
   nd$f[2] <- NA
   expect_equal(predict(fit, newdata = nd)$est, predict(fit)$est[1:3])
 
+  # fixed effects aren't subject to the random effect checks
+  d$year_f <- factor(rep(2001:2004, 80))
+  fit <- sdmTMB(y ~ as.numeric(as.character(year_f)) + (1 | g), data = d, spatial = "off")
+  nd <- d[1, ]
+  nd$year_f <- factor(2005)
+  b <- fixef(fit)
+  expect_equal(predict(fit, newdata = nd, re_form_iid = NA)$est, b[[1]] + b[[2]] * 2005)
+  expect_equal(predict(fit, newdata = nd)$est, b[[1]] + b[[2]] * 2005 + ranef(fit)[[1]]$g["a", 1])
+
   # a slope covariate's new level was treated as its first level
   fit <- suppressWarnings(sdmTMB(y ~ 1 + (0 + f | g), data = d, spatial = "off"))
   nd <- d[1:3, ]
