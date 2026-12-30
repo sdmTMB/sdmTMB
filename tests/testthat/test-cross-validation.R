@@ -1107,6 +1107,26 @@ test_that("Cross validation works without a mesh", {
   )
 })
 
+test_that("CV deviance residuals are calculated for held-out rows", {
+  skip_on_cran()
+
+  d <- pcod_2011
+  w <- seq(0.5, 1.5, length.out = nrow(d))
+  x <- sdmTMB_cv(
+    present ~ depth_scaled,
+    data = d,
+    spatial = "off",
+    family = binomial(),
+    fold_ids = rep(1:2, length.out = nrow(d)),
+    weights = w,
+    parallel = FALSE
+  )
+  p <- x$data$cv_predicted
+  expected <- sign(d$present - p) *
+    sqrt(-2 * w * stats::dbinom(d$present, 1, p, log = TRUE))
+  expect_equal(x$data$cv_deviance_resid, expected, tolerance = 1e-6)
+})
+
 test_that("CV with use_initial_fit matches independent fits if meshes or fields differ by fold", {
   skip_on_cran()
 

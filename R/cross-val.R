@@ -515,8 +515,11 @@ sdmTMB_cv <- function(
 
     cv_data$cv_predicted <- predicted$est
     # Calculate deviance residuals for held-out data
+    # using the user weights only; held-out data have a weight of 0 in the fit
     dev_resids <- tryCatch({
-      residuals(object, type = "deviance")
+      dev_object <- object
+      dev_object$tmb_data$weights_i <- object$likelihood_weights
+      residuals(dev_object, type = "deviance")
     }, error = function(e) NULL)
 
     # Match deviance residuals to held-out data

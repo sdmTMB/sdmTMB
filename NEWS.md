@@ -2,6 +2,9 @@
 
 * Fix several more problems in `sdmTMB_cv()`:
 
+  * `cv_deviance_resid` was always 0 since version 1.2.0, because held-out
+    rows have a weight of 0 while fitting.
+
   * `use_initial_fit = TRUE` with `mesh_args` reused the mesh of the first fold
     for all folds instead of building one per fold as documented.
 
