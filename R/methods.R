@@ -65,7 +65,11 @@ vcov.sdmTMB <- function(object, complete = FALSE, model = 1, ...) {
     model <- .get_delta_model(object, model, use_attribute = missing(model))
   }
 
-  v <- cov_fixed(object)
+  # REML and `control$profile` integrate out fixed effects; still include them
+  env <- object$tmb_obj$env
+  par_names <- names(env$last.par.best)
+  random <- seq_along(par_names) %in% env$random & !par_names %in% c("b_j", "b_j2", "bs")
+  v <- par_cov(object, which(!random))
   fe <- tidy(object, model = model, silent = TRUE)$term
   nm <- colnames(v)
 
@@ -92,22 +96,6 @@ vcov.sdmTMB <- function(object, complete = FALSE, model = 1, ...) {
   } else {
     return(v[i,i,drop=FALSE])
   }
-}
-
-# Covariance of the estimated fixed parameters. `cov.fixed` lacks fixed effects
-# that REML or `control$profile` integrate out, so then use the joint precision.
-cov_fixed <- function(object) {
-  env <- object$tmb_obj$env
-  nm <- names(env$last.par.best)
-  integrated <- seq_along(nm) %in% env$random & nm %in% c("b_j", "b_j2", "bs")
-  if (!any(integrated)) return(object$sd_report$cov.fixed)
-  keep <- which(integrated | !seq_along(nm) %in% env$random)
-  Q <- sd_report_joint(object)$jointPrecision
-  E <- Matrix::sparseMatrix(i = keep, j = seq_along(keep), x = 1,
-    dims = c(nrow(Q), length(keep)))
-  v <- as.matrix(Matrix::solve(Q, E))[keep, , drop = FALSE]
-  dimnames(v) <- list(nm[keep], nm[keep])
-  v
 }
 
 #' Get CIs
@@ -236,9 +224,10 @@ ranef.sdmTMB <- function(object, ...) {
       sub <- sub[, c("group_name", "term", "estimate")]
       if (nrow(sub) > 0) {
         # convert long to wide, storing just estimates
-        split_data <- split(sub$estimate, factor(sub$term, levels = unique(sub$term)))
+        terms <- unique(sub$term)
+        split_data <- split(sub$estimate, factor(sub$term, levels = terms))
         wide_df <- as.data.frame(split_data) # Convert to wide format
-        names(wide_df) <- unique(sub$term) # rename, fix .X issue
+        names(wide_df) <- terms # rename, fix .X issue
         rownames(wide_df) <- level_ids # add rownames, like lmer does
         # Create a list with the dataframe as an element named 'Dog'
         group_list[[j]] <- wide_df

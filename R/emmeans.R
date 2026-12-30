@@ -207,14 +207,25 @@ emm_coefs <- function(object, pos) {
   }, names(pos), pos))
   ok <- !is.na(idx)
   V <- matrix(0, length(idx), length(idx))
+  V[ok, ok] <- par_cov(object, idx[ok])
+  list(bhat = unname(bhat), V = V)
+}
+
+# Joint covariance of elements `idx` of `last.par.best`. `cov.fixed` lacks
+# random effects, including fixed effects integrated out by REML or
+# `control$profile`, so these need the joint precision.
+par_cov <- function(object, idx) {
+  env <- object$tmb_obj$env
+  par <- env$last.par.best
   fixed <- match(idx, setdiff(seq_along(par), env$random))
-  if (all(!is.na(fixed[ok]))) {
-    V[ok, ok] <- object$sd_report$cov.fixed[fixed[ok], fixed[ok], drop = FALSE]
+  if (!anyNA(fixed)) {
+    V <- object$sd_report$cov.fixed[fixed, fixed, drop = FALSE]
   } else {
     Q <- sd_report_joint(object)$jointPrecision
-    E <- Matrix::sparseMatrix(i = idx[ok], j = seq_len(sum(ok)),
-      x = 1, dims = c(nrow(Q), sum(ok)))
-    V[ok, ok] <- as.matrix(Matrix::solve(Q, E))[idx[ok], , drop = FALSE]
+    E <- Matrix::sparseMatrix(i = idx, j = seq_along(idx), x = 1,
+      dims = c(nrow(Q), length(idx)))
+    V <- as.matrix(Matrix::solve(Q, E))[idx, , drop = FALSE]
   }
-  list(bhat = unname(bhat), V = V)
+  dimnames(V) <- list(names(par)[idx], names(par)[idx])
+  V
 }
