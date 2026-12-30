@@ -1,5 +1,9 @@
 # sdmTMB (development version)
 
+* `confint()` now has a `model` argument for delta models. Previously,
+  `confint(fit, model = 2)` silently returned intervals for the first component.
+  `parm`, which was ignored, now selects parameters.
+
 * Fix `spread_sims()` and `gather_sims()` with `share_range = FALSE`: `sigma_E`
   was calculated with the spatial range. The spatiotemporal range is now
   included as `range_spatiotemporal`. With more than one spatially varying

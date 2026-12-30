@@ -98,14 +98,20 @@ vcov.sdmTMB <- function(object, complete = FALSE, model = 1, ...) {
 #' Get CIs
 #'
 #' @param object The fitted sdmTMB model object
-#' @param parm Parameters to return CIs
+#' @param parm Names or positions of the parameters to return CIs for;
+#'   defaults to all
 #' @param level CI level
+#' @param model Linear predictor for delta models. Defaults to the first
+#'   linear predictor.
 #' @param ... Ignored
 #' @importFrom stats confint
 #' @export
 #' @noRd
-confint.sdmTMB <- function(object, parm, level = 0.95, ...) {
-  td <- tidy(object, conf.int = TRUE, conf.level = level)
+confint.sdmTMB <- function(object, parm, level = 0.95, model = 1, ...) {
+  if (is_delta(object)) {
+    model <- .get_delta_model(object, model, use_attribute = missing(model))
+  }
+  td <- tidy(object, model = model, conf.int = TRUE, conf.level = level)
   x <- matrix(nrow = nrow(td), ncol = 3L)
   x[,3L] <- td$estimate
   x[,2L] <- td$conf.high
@@ -114,7 +120,7 @@ confint.sdmTMB <- function(object, parm, level = 0.95, ...) {
   pn <- paste(c(p, 100 - p), "%")
   colnames(x) <- c(pn, "Estimate")
   rownames(x) <- td$term
-  x
+  if (missing(parm)) x else x[parm, , drop = FALSE]
 }
 
 # Fixed effects counted by logLik(): every estimated parameter that isn't a

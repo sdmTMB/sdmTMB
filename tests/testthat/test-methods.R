@@ -184,3 +184,19 @@ test_that("ranef() labels multiple random slopes correctly", {
   expect_equal(names(x), c("(Intercept)", "z", "a"))
   for (i in names(x)) expect_equal(x[[i]], td$estimate[td$term == i])
 })
+
+test_that("confint() respects `model` and `parm`", {
+  skip_on_cran()
+  fit <- sdmTMB(density ~ depth_scaled, data = pcod_2011, spatial = "off",
+    family = delta_gamma())
+  for (m in 1:2) {
+    td <- tidy(fit, model = m)
+    x <- confint(fit, model = m)
+    expect_equal(unname(x[, "Estimate"]), td$estimate)
+    expect_equal(unname(x[, 1]), td$conf.low)
+  }
+  expect_equal(confint(set_delta_model(fit, model = 2)), confint(fit, model = 2))
+  x <- confint(fit)
+  expect_equal(confint(fit, "depth_scaled"), x["depth_scaled", , drop = FALSE])
+  expect_equal(confint(fit, 1), x[1, , drop = FALSE])
+})
