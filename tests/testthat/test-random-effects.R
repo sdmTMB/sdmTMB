@@ -842,3 +842,28 @@ test_that("random slopes on poly() or scale() terms predict with the fitted basi
     expect_equal(predict(fit, newdata = d[i[1], ])$est, eta[i[1]])
   }
 })
+
+test_that("predict() errors for NA random effect groups and new slope levels", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(g = factor(rep(letters[1:8], each = 40)),
+    f = factor(rep(c("u", "v"), 160)))
+  d$y <- rnorm(8)[d$g] + rnorm(320, 0, 0.3)
+  fit <- sdmTMB(y ~ 1 + (1 | g), data = d, spatial = "off")
+  nd <- d[1:3, ]
+  nd$g[2] <- NA
+  expect_error(predict(fit, newdata = nd), regexp = "Missing values")
+  expect_error(predict(fit, newdata = nd, allow_new_levels = TRUE), regexp = "Missing values")
+  p <- predict(fit, newdata = nd, re_form_iid = NA)
+  expect_equal(p$est, rep(fixef(fit)[[1]], 3))
+  # missing values in columns the model doesn't use are fine
+  nd <- d[1:3, ]
+  nd$f[2] <- NA
+  expect_equal(predict(fit, newdata = nd)$est, predict(fit)$est[1:3])
+
+  # a slope covariate's new level was treated as its first level
+  fit <- suppressWarnings(sdmTMB(y ~ 1 + (0 + f | g), data = d, spatial = "off"))
+  nd <- d[1:3, ]
+  nd$f <- factor(c("u", "v", "w"))
+  expect_error(predict(fit, newdata = nd), regexp = "factor levels")
+})

@@ -1,5 +1,11 @@
 # sdmTMB (development version)
 
+* `predict()` now errors if a random effect grouping column in `newdata` has
+  missing values. Previously, those rows silently got the random effect of the
+  first level, which also affected `get_index()`. Use `re_form_iid = NA` to
+  exclude random effects. Similarly, a new level of a factor used as a random
+  slope is now an error instead of being treated as the first level.
+
 * Fix `predict()` for random slopes on data-dependent terms such as
   `(1 + scale(x) | g)` or `(1 + poly(x, 2) | g)`. The term was recomputed from
   the fitted and new data combined, so predictions, and anything based on them

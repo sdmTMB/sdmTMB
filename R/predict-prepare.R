@@ -217,6 +217,14 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
       "i" = "Use `re_form_iid = NA` or `re_form_iid = ~0` to exclude random effects in prediction."
     ))
   }
+  re_vars <- intersect(all.vars(re_formula_no_response), names(newdata))
+  has_na <- re_vars[vapply(newdata[re_vars], anyNA, logical(1L))]
+  if (length(has_na)) {
+    cli_abort(c(
+      "Missing values in random effect column{?s} {.val {has_na}} of `newdata`.",
+      "i" = "Use `re_form_iid = NA` to exclude random effects in prediction, or use a new factor level with `allow_new_levels = TRUE` to give those rows a random effect value of 0."
+    ))
+  }
   sample_new <- identical(req$allow_new_levels, "sample")
   # grouping columns as coded in fitting, where non-factors become factors and
   # only levels with an estimated random effect remain (unused levels have none):
@@ -250,7 +258,7 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
 
   # now do with a joint data frame to ensure factor levels match;
   # new grouping levels go after the fitted ones
-  common_cols <- intersect(colnames(object$data), colnames(newdata))
+  common_cols <- intersect(colnames(object$data), re_vars)
   data_aligned <- object$data[, common_cols, drop = FALSE]
   data_aligned[names(fit_groups)] <- fit_groups
   nd_aligned <- newdata[, common_cols, drop = FALSE]
@@ -265,8 +273,7 @@ predict_iid_re_matrices <- function(object, req, newdata, n_formula) {
         }
       )
       if (anyNA(nd_aligned[[col_name]])) {
-        nd_aligned[[col_name]][is.na(nd_aligned[[col_name]])] <-
-          levels(data_aligned[[col_name]])[1]
+        cli_abort("Column {.field {col_name}} in `newdata` has factor levels that weren't in the fitted data.")
       }
     }
   }
