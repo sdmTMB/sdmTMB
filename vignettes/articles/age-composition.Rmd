@@ -172,9 +172,8 @@ We'll set up a control list. The only critical part is the map argument.
 control_sdmTMB <- sdmTMBcontrol(
   map = svc_setup$svc_map, # critical part
   multiphase = FALSE, # often faster here
-  newton_loops = 0, # for a faster example
   profile = "b_j", # often faster here
-  getsd = TRUE # skip running sdreport() if desired for speed while testing
+  getsd = TRUE # set to FALSE to skip sdreport() for speed while testing
 )
 ```
 

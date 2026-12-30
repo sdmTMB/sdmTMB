@@ -256,7 +256,7 @@ glimpse(pcod)
 ```
 
 ```{r spde, fig.asp=0.7}
-mesh1 <- make_mesh(pcod, c("X", "Y"), cutoff = 20) # coarse for vignette speed
+mesh1 <- make_mesh(pcod, c("X", "Y"), cutoff = 10)
 ```
 
 It is not necessary to use the same mesh for both models, but one can do so by updating the first mesh to match the reduced data frame as shown here:
