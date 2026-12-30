@@ -657,23 +657,26 @@ cv_param_sampler <- function(object, predictive) {
 # Draws are generated and scored in chunks to bound memory.
 cv_integrated_loglik <- function(object, scoring_obj, validation_index,
                                  predictive, nsim, chunk_size = 100L) {
-  sampler <- tryCatch(cv_param_sampler(object, predictive), error = function(e) e)
-  if (inherits(sampler, "error")) {
-    cli_warn(c(
-      "Could not sample from the fold's approximate posterior; returning NA.",
-      "x" = conditionMessage(sampler)
-    ))
-    return(rep(NA_real_, length(validation_index)))
-  }
   n_val <- length(validation_index)
   sizes <- rep(chunk_size, nsim %/% chunk_size)
   if (nsim %% chunk_size > 0L) sizes <- c(sizes, nsim %% chunk_size)
-  ll <- lapply(sizes, function(n) {
-    draws <- sampler(n)
-    vapply(seq_len(n), function(s) {
-      -scoring_obj$report(draws[, s])$jnll_obs[validation_index]
-    }, FUN.VALUE = numeric(n_val))
-  })
+  # drawing can also fail, e.g., if the joint precision isn't positive definite
+  ll <- tryCatch({
+    sampler <- cv_param_sampler(object, predictive)
+    lapply(sizes, function(n) {
+      draws <- sampler(n)
+      vapply(seq_len(n), function(s) {
+        -scoring_obj$report(draws[, s])$jnll_obs[validation_index]
+      }, FUN.VALUE = numeric(n_val))
+    })
+  }, error = function(e) e)
+  if (inherits(ll, "error")) {
+    cli_warn(c(
+      "Could not sample from the fold's approximate posterior; returning NA.",
+      "x" = conditionMessage(ll)
+    ))
+    return(rep(NA_real_, n_val))
+  }
   ll <- matrix(unlist(ll), nrow = n_val)
   apply(ll, 1L, log_sum_exp) - log(nsim)
 }

@@ -20,6 +20,9 @@
     function could silently pick up a different object with the same name in
     the wrapper, or not be found.
 
+  * `predictive = "joint"` now returns `NA` with a warning for a fold whose
+    joint precision matrix isn't positive definite instead of stopping.
+
 * Fix `sdmTMB_cv()` silently pairing observations with the wrong mesh
   locations when `mesh` and `time` were supplied, folds were assigned randomly
   (no `fold_ids`), and the data were not sorted by time. This affected

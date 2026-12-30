@@ -1198,3 +1198,12 @@ test_that("CV arguments in `...` are found when passed through a wrapper", {
     stats::dbinom(d$present, 1, x$data$cv_predicted, log = TRUE)
   )
 })
+
+test_that("CV returns NA if a fold's posterior can't be sampled", {
+  local_mocked_bindings(cv_param_sampler = function(...) function(n) stop("not positive"))
+  expect_warning(
+    ll <- cv_integrated_loglik(NULL, NULL, 1:3, "joint", nsim = 10L),
+    "returning NA"
+  )
+  expect_identical(ll, rep(NA_real_, 3))
+})
