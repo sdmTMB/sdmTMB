@@ -29,7 +29,7 @@
   `share_range = FALSE`, only the first spatially varying coefficient SD was
   correct, and fixed effects were missing with `sdmTMBcontrol(profile = )`.
   Output now includes `range_spatiotemporal` and SDs named like
-  `sigma_Z_depth`.
+  `sigma_Z_depth` (or `sigma_Z` if all coefficients share one SD).
 
 * `simulate()` with `newdata` now labels its output as response scale.
   Previously, `get_range_edge()` and `get_index_sims()` exponentiated these

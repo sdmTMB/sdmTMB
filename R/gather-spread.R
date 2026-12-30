@@ -25,7 +25,7 @@
 #' With `share_range = FALSE`, `range` is for the spatial field and
 #' `range_spatiotemporal` is for the spatiotemporal field. With more than one
 #' spatially varying coefficient, their SDs are named `sigma_Z_` followed by
-#' the coefficient name.
+#' the coefficient name, or `sigma_Z` if they all share one SD.
 #'
 #' @examples
 #' m <- sdmTMB(density ~ depth_scaled,
@@ -107,7 +107,8 @@ spread_sims <- function(object, nsim = 200) {
   if ("ln_tau_O" %in% names(out)) out$sigma_O <- field_sd(out$ln_tau_O, 1L)
   if ("ln_tau_E" %in% names(out)) out$sigma_E <- field_sd(out$ln_tau_E, 2L)
   z_names <- "sigma_Z"
-  if (length(object$spatial_varying) > 1L) {
+  one_shared_sd <- length(unique(object$tmb_map$ln_tau_Z)) == 1L
+  if (length(object$spatial_varying) > 1L && !one_shared_sd) {
     z_names <- estimated_names(paste0("sigma_Z_", object$spatial_varying),
       object$tmb_map$ln_tau_Z)
   }

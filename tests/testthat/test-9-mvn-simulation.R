@@ -415,6 +415,11 @@ test_that("spread_sims() uses each field's own range and SD", {
   expect_equal(c(median(x$sigma_Z_a), median(x$sigma_Z_b)), mle(fit, "sigma_Z"),
     tolerance = 0.1)
   expect_false(any(grepl("ln_tau", names(x))))
+
+  # one SD shared by all coefficients isn't named after the first
+  fit <- update(fit, control = sdmTMBcontrol(map = list(ln_tau_Z = factor(c(1, 1)))))
+  x <- spread_sims(fit, nsim = 2)
+  expect_equal(grep("sigma_Z", names(x), value = TRUE), "sigma_Z")
 })
 
 test_that("spread_sims() keeps fixed effects integrated out by `profile`", {

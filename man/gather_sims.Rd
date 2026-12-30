@@ -31,7 +31,7 @@ A data frame. \code{gather_sims()} returns a long-format data frame:
 With \code{share_range = FALSE}, \code{range} is for the spatial field and
 \code{range_spatiotemporal} is for the spatiotemporal field. With more than one
 spatially varying coefficient, their SDs are named \code{sigma_Z_} followed by
-the coefficient name.
+the coefficient name, or \code{sigma_Z} if they all share one SD.
 }
 \description{
 \code{spread_sims()} returns a wide-format data frame. \code{gather_sims()} returns a
